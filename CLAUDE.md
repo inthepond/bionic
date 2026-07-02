@@ -1,0 +1,81 @@
+# bionic
+
+Cursor for robotic engineering: a browser IDE where people build robots with natural language. Four panels — file tree, robot component tree, 3D simulation viewport, AI chat agent — that are all views of one source of truth: a directory of human-diffable text files. The core differentiator is **deterministic script-to-sim coupling**: the simulated robot responds exactly as the scripts dictate, bit-reproducibly, on every machine.
+
+**Read `DESIGN.md` before making architectural decisions.** It is the canonical architecture document, synthesized July 2026 from a multi-agent research pass with every load-bearing claim verified against primary sources. This file is the working guide; DESIGN.md is the constitution.
+
+## Status
+
+- July 2026: project renamed from `bionic-dash` to `bionic`. The old wearable-telemetry dashboard code was deleted (clean slate). Its Web Serial/BLE bridge patterns will be re-derived for the Phase 4 hardware backend.
+- Current phase: pre-implementation. Next: Phase 0/1 of the DESIGN.md roadmap (repo hygiene, then the deterministic sim loop on an SO-ARM-class arm).
+
+## Platform decision: browser, no desktop shell
+
+bionic is a **static web app**. No Electron, no Tauri for v1. Rationale:
+
+- Every runtime dependency is browser-native WASM: `@mujoco/mujoco` (physics), QuickJS/Pyodide (script sandboxing), OPFS + isomorphic-git (persistence), Web Serial (hardware, Chromium).
+- Static hosting is the strategy, not a convenience: zero hosting cost, offline-capable, replay URLs as the sharing/growth loop, maximal OSS trust (JupyterLite/marimo precedent).
+- Desktop shells add a build/signing/update burden with no capability gain today.
+
+If a desktop shell is ever needed (native ROS builds, serial beyond Chromium): prefer **Electron over Tauri** — Electron bundles Chromium (Web Serial, OPFS, SharedArrayBuffer parity with the web app); Tauri uses the system WebView (WKWebView on macOS has no Web Serial), which would fork the platform code. Revisit only when a concrete capability demands it.
+
+## Architecture invariants (summary — details in DESIGN.md)
+
+1. **MJCF is the native robot representation.** The agent reads/writes MJCF; the sim executes the same file. URDF is import/export only. Part/vendor metadata lives in a JSON sidecar manifest, never in the physics file.
+2. **Sim = official `@mujoco/mujoco` WASM (single-threaded build) + three.js.** Single-threaded means no COOP/COEP headers required and deterministic stepping. MuJoCo is Z-up, three.js is Y-up — convert at the render boundary only. Pin the engine version; bit-exactness breaks across MuJoCo versions.
+3. **Lockstep runtime**: physics and the user-script sandbox run in the SAME Web Worker. Fixed `physics_dt`; `control_dt = decimation × physics_dt`; the sim never advances until the script's `control(t, obs) -> action` returns. Zero-order hold across substeps. Main thread only renders (interpolated).
+4. **Determinism contract** (violations are bugs, enforced by checksum tests): fixed dt never frame-scaled; engine and script-runtime versions pinned in the project lockfile; sandbox sees only sim time and a seeded PRNG (`Math.random`/`Date.now`/`performance.now` frozen); replay = model hash + initial state snapshot + seed + ordered event log; state checksums (including `qacc_warmstart`) in CI.
+5. **`Observation`/`Action` are named feature dicts generated from the component tree** (LeRobot semantics: `get_observation()`/`send_action()`), so sim-to-real is a `RobotBackend` swap, not a rewrite.
+6. **Everything authored is human-diffable text.** Binary files only as derived assets (meshes, textures) with a text sidecar recording their source. Project store is OPFS behind a pluggable fs interface; git is the sync/collab layer.
+7. **The agent gets exactly five tools**: `edit_file`, `edit_robot_model` (schema-validated structured patch, never free text), `run_sim(seed, ...)`, `read_telemetry`, `query_robot`. Pluggable LLM backends; BYOK browser-direct (Anthropic/Gemini); checkpoints snapshot code + robot model + sim state together.
+8. **License: Apache-2.0 + DCO, forever, for the core.** Monetizable server components go in a separate clearly-bounded directory later. No GPL dependencies in the core; verify licenses of vendored robot models per directory at ingest.
+
+## Planned layout
+
+```
+bionic/
+  DESIGN.md            # canonical architecture (do not casually edit)
+  CLAUDE.md            # this file
+  src/
+    core/              # future extraction target: sim, sandbox, fs, replay (UI-free)
+      sim/             # worker, lockstep loop, MJCF scene meta, snapshots
+      sandbox/         # QuickJS (JS/TS tier), later Pyodide (Python tier)
+      fs/              # pluggable fs: OPFS default, lightning-fs/FSA adapters
+      replay/          # replay artifact format + checksums
+    ui/                # React panels: FileTree, ComponentTree, Viewport, Chat, Editor
+    assets/robots/     # seed MJCF models (license-verified)
+  harness/             # Node determinism harness: same WASM, same sandbox, golden checksums
+```
+
+Single npm package for now; the `core/` vs `ui/` boundary is drawn so `core/` can later become a package consumed by both the app and the Node CI harness.
+
+## Working rules for this repo
+
+- **Verify, don't assert.** The `@mujoco/mujoco` WASM bindings, Pyodide 314.x, and several other dependencies postdate model training data. Read the installed package's `.d.ts` and README before writing code against an API. Do not write MuJoCo-WASM code from memory.
+- **Determinism is tested, not assumed.** Any change touching `core/sim` or `core/sandbox` must keep the harness checksums green. Never introduce wall-clock time, `Math.random`, unordered iteration, or thread scheduling into the sim path.
+- **Ship narrow, real slices** (the Genesis lesson in DESIGN.md §2): a working deterministic loop on one robot class beats a broad promise. Phase 1 success criterion: a script drives the arm identically on every machine, and a replay URL reproduces it bit-for-bit.
+- Robot models and parts enter the catalog only with their per-directory LICENSE verified and preserved (Menagerie pattern). GPL-licensed models/parts are referenced, never vendored.
+- No emojis anywhere in this repo (code, docs, UI copy, commits).
+
+## Build & run
+
+Vite + React + TypeScript. No special headers needed (single-threaded MuJoCo build).
+
+```sh
+npm run dev              # IDE at http://localhost:5173 (Chromium recommended)
+npm run build            # tsc -b + vite production build
+npm run determinism      # headless Node run of the same engine; verifies harness/golden.json
+npm run determinism -- --update   # re-golden after an INTENTIONAL determinism-relevant change
+```
+
+Phase 1 status (verified July 2026): browser worker and Node harness produce bit-identical state
+hashes for the template arm (e.g. tick 130 → `17827378364a4c54` in both). Gotchas already hit:
+
+- `model.actuator_ctrllimited` (and other bool memory views) throw a BindingError in the WASM
+  bindings — infer limitedness from `ctrlrange[0] < ctrlrange[1]` instead.
+- React StrictMode double-runs effects: boot is single-flighted or concurrent OPFS
+  `createWritable()` calls race.
+- Headless-Chrome one-shot flags (`--screenshot`, `--dump-dom`) capture at the load event,
+  before React effects; drive the app with playwright-core + the installed Chrome instead.
+- `mj_id2name` returns heap garbage for unnamed entities; `SimEngine.objName` round-trips
+  through `mj_name2id` to validate.
