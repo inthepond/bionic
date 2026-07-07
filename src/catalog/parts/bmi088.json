@@ -1,0 +1,18 @@
+{
+  "id": "bmi088",
+  "name": "BMI088",
+  "manufacturer": "Bosch Sensortec",
+  "category": "sensing",
+  "kind": "imu",
+  "summary": "6-axis IMU built for high-vibration platforms; the de facto raw IMU of drone flight controllers and dynamic robots.",
+  "specs": {
+    "sensors": "3-axis accelerometer + 3-axis gyroscope (dual-die)",
+    "design target": "vibration robustness for drones and industrial use",
+    "fusion": "none on-chip (raw output; run your own filter)"
+  },
+  "interfaces": ["SPI", "I2C"],
+  "sources": [
+    { "label": "Bosch Sensortec BMI088 product page", "url": "https://www.bosch-sensortec.com/products/motion-sensors/imus/bmi088/" }
+  ],
+  "provenance": "Research pass July 2026 against the Bosch Sensortec product page."
+}

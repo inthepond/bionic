@@ -166,8 +166,16 @@ body {
   min-height: 0;
 }
 
+/* Fixed grid tracks must clip, not grow: without min-width 0, one wide row
+   (e.g. an actuator with a part badge) silently pushes a column under its
+   neighbor and makes everything past the track edge unclickable. */
+.workspace > * {
+  min-width: 0;
+}
+
 .left-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
   border-right: 1px solid var(--border);
   min-height: 0;
@@ -298,8 +306,10 @@ body {
 
 .ctree-row {
   display: inline-flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   align-items: baseline;
+  max-width: 100%;
 }
 
 .ctree-kind {
@@ -330,6 +340,196 @@ body {
 .ctree-error {
   color: var(--red);
   padding: 6px;
+}
+
+/* ---------- parts: badges, detail card, BOM ---------- */
+
+.ctree-selectable {
+  display: block;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctree-selectable:hover {
+  background: var(--bg-raised);
+}
+
+.ctree-selectable.selected {
+  background: var(--accent-soft);
+}
+
+.kind-compute .ctree-kind {
+  color: #b48ce6;
+}
+
+.part-badge {
+  font-size: 9px;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+
+.part-badge-empty {
+  color: var(--text-faint);
+  border-style: dashed;
+}
+
+.part-badge-price {
+  color: var(--green);
+}
+
+.part-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 50%;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+  background: var(--bg-raised);
+  font-size: 11px;
+}
+
+.part-card-header {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  color: var(--text-dim);
+}
+
+.part-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+}
+
+.part-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.part-card-meta {
+  color: var(--text-faint);
+  margin-top: 1px;
+}
+
+.part-card-summary {
+  margin: 6px 0;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.part-specs {
+  margin: 0;
+}
+
+.part-spec {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.part-spec dt {
+  flex: none;
+  width: 88px;
+  color: var(--text-faint);
+}
+
+.part-spec dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.part-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.part-sources a {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 10px;
+}
+
+.part-sources a:hover {
+  text-decoration: underline;
+}
+
+.part-alts {
+  /* Pinned below the scrollable spec body so the swap action is always visible. */
+  flex: none;
+  max-height: 120px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  padding: 6px 10px 8px;
+}
+
+.part-alts-title {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+
+.part-alt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.part-alt-name {
+  color: var(--text);
+}
+
+.btn-small {
+  padding: 1px 8px;
+  font-size: 10px;
+}
+
+.bom-strip {
+  flex: none;
+  border-top: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 11px;
+  font-family: var(--mono);
+}
+
+.bom-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-dim);
+  padding: 1px 0;
+}
+
+.bom-total {
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  margin-top: 3px;
+  padding-top: 3px;
+}
+
+.bom-total span:last-child {
+  color: var(--green);
 }
 
 /* ---------- viewport ---------- */

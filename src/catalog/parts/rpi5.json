@@ -1,0 +1,18 @@
+{
+  "id": "rpi5",
+  "name": "Raspberry Pi 5",
+  "manufacturer": "Raspberry Pi",
+  "category": "compute",
+  "kind": "sbc",
+  "summary": "General-purpose Linux single-board computer; runs ROS 2 and Python control stacks on small mobile robots.",
+  "specs": {
+    "cpu": "Broadcom BCM2712, quad-core ARM Cortex-A76",
+    "role": "onboard Linux brain (planning, perception glue, teleop)"
+  },
+  "interfaces": ["USB 3.0", "Gigabit Ethernet", "GPIO (I2C/SPI/UART/PWM)", "PCIe 2.0", "Wi-Fi", "BLE"],
+  "sources": [
+    { "label": "Raspberry Pi 5 product page", "url": "https://www.raspberrypi.com/products/raspberry-pi-5/" }
+  ],
+  "provenance": "Research pass July 2026. Used as the onboard computer in Stanford Pupper v3.",
+  "notes": "Pair with an MCU for hard real-time loops; the Pi handles planning, not servo timing."
+}

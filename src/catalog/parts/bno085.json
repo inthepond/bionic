@@ -1,0 +1,18 @@
+{
+  "id": "bno085",
+  "name": "BNO085",
+  "manufacturer": "CEVA (Hillcrest Labs)",
+  "category": "sensing",
+  "kind": "imu",
+  "summary": "9-DoF IMU with on-chip sensor fusion: outputs a fused orientation quaternion directly, no filter code needed on your MCU.",
+  "specs": {
+    "sensors": "3-axis accelerometer + gyroscope + magnetometer",
+    "fusion": "on-chip (SH-2 firmware), rotation vector output"
+  },
+  "interfaces": ["I2C", "SPI", "UART"],
+  "sources": [
+    { "label": "Adafruit BNO085 overview", "url": "https://learn.adafruit.com/adafruit-9-dof-orientation-imu-fusion-breakout-bno085" }
+  ],
+  "provenance": "Research pass July 2026 against the Adafruit product guide.",
+  "notes": "Used in the Berkeley Humanoid Lite open-source humanoid."
+}

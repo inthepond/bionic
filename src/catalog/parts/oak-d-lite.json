@@ -1,0 +1,19 @@
+{
+  "id": "oak-d-lite",
+  "name": "Luxonis OAK-D Lite",
+  "manufacturer": "Luxonis",
+  "category": "sensing",
+  "kind": "depth-camera",
+  "summary": "Compact stereo depth camera that runs neural networks on-device; open hardware with an MIT-licensed SDK.",
+  "specs": {
+    "depth technology": "passive stereo pair + RGB camera",
+    "on-device compute": "runs vision models on the camera (DepthAI)"
+  },
+  "interfaces": ["USB-C"],
+  "openSource": { "hardware": true, "firmware": false, "license": "MIT (DepthAI SDK); open hardware designs" },
+  "sources": [
+    { "label": "Luxonis OAK-D Lite docs", "url": "https://docs.luxonis.com/hardware/products/OAK-D%20Lite" },
+    { "label": "Luxonis open hardware repo", "url": "https://github.com/luxonis/oak-hardware" }
+  ],
+  "provenance": "Research pass July 2026 against Luxonis docs and the oak-hardware repository."
+}

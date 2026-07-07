@@ -1,6 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SimInfo } from '../sim/engine';
 import type { FastForwardResult, TelemetryQuery } from '../sim/protocol';
+import { MANIFEST_PATH, parseManifest } from '../project/manifest';
+import { CATALOG } from '../../catalog';
 
 /**
  * The five tools from DESIGN.md section 3.7. Robot-model edits go through
@@ -74,7 +76,8 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'query_robot',
     description:
-      'Introspect the loaded robot: joints (with addresses), actuators (with ctrl ranges), sensors, timestep, and project files.',
+      'Introspect the loaded robot: joints (with addresses), actuators (with ctrl ranges), sensors, timestep, project files, ' +
+      'the part assignments from robot.manifest.json, and the built-in parts catalog (id, name, kind, price).',
     input_schema: { type: 'object' as const, properties: {}, required: [] },
   },
 ];
@@ -171,6 +174,14 @@ export async function executeTool(
         interface: info,
         files: Object.keys(files).sort(),
         project: files['project.json'] ?? null,
+        partAssignments: parseManifest(files[MANIFEST_PATH]).assignments,
+        catalog: CATALOG.map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          kind: p.kind,
+          priceUsd: p.priceUsd ?? null,
+        })),
       });
     }
 

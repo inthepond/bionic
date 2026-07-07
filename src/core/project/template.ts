@@ -84,10 +84,22 @@ const PROJECT_JSON = `{
 }
 `;
 
+const MANIFEST_JSON = `{
+  "version": 1,
+  "assignments": {
+    "actuator:elbow": "feetech-sts3215",
+    "actuator:shoulder_lift": "feetech-sts3215",
+    "actuator:shoulder_pan": "feetech-sts3215",
+    "compute:main": "esp32-devkit"
+  }
+}
+`;
+
 export const TEMPLATE_FILES: ProjectFile[] = [
   { path: 'robot.xml', content: ROBOT_XML },
   { path: 'main.control.js', content: CONTROL_JS },
   { path: 'project.json', content: PROJECT_JSON },
+  { path: 'robot.manifest.json', content: MANIFEST_JSON },
 ];
 
 export interface ProjectConfig {

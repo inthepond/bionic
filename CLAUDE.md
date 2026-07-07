@@ -9,7 +9,8 @@ Cursor for robotic engineering: a browser IDE where people build robots with nat
 - July 2026: project renamed from `bionic-dash` to `bionic`; old dashboard code deleted (clean slate).
 - Phase 1 shipped: deterministic lockstep loop (MuJoCo WASM + QuickJS sandbox in one worker), four-panel IDE, OPFS project store, Node determinism harness with golden hash. Browser and Node verified bit-identical.
 - Phase 2 v0 shipped: the agent. BYOK browser-direct Anthropic (`@anthropic-ai/sdk` with `dangerouslyAllowBrowser`; key in localStorage), manual tool loop with the five DESIGN.md tools (`edit_file`, `edit_robot_model` validated by compiling in MuJoCo before commit, `run_sim` via worker fast-forward, `read_telemetry` over a 12k-tick ring buffer, `query_robot`), per-turn file checkpoints with undo, adaptive thinking, cacheable static system-prompt prefix. E2E-verified against a mocked API.
-- Next: streaming responses, richer checkpoint UI (restore any turn, snapshot sim state), replay-file format, Phase 3 component catalog.
+- Phase 3 v0 shipped: the parts catalog. Git-native records in `src/catalog/parts/*.json` (17 seed parts: smart servos, BLDC drivers, encoders, IMUs, lidars, depth cameras, compute) with source-verified specs and a provenance line on every record; `catalog/part.schema.json` is the contributor contract and `npm run catalog:check` enforces it. `robot.manifest.json` (sidecar, never in MJCF) maps `actuator:<name>`/`compute:<slot>` to part ids; the component tree shows part badges, a detail card with specs/sources/alternatives (assign rewrites the manifest), and a BOM strip; `query_robot` returns assignments plus the catalog. E2E-verified in a real browser.
+- Next: streaming responses, richer checkpoint UI (restore any turn, snapshot sim state), replay-file format, Obs/Action dicts generated from the component tree, MuJoCo Menagerie robot import, Pyodide script tier.
 
 ## Platform decision: browser, no desktop shell
 
@@ -38,15 +39,18 @@ If a desktop shell is ever needed (native ROS builds, serial beyond Chromium): p
 bionic/
   DESIGN.md            # canonical architecture (do not casually edit)
   CLAUDE.md            # this file
+  catalog/             # part.schema.json — the contributor contract for part records
   src/
     core/              # future extraction target: sim, sandbox, fs, replay (UI-free)
       sim/             # worker, lockstep loop, MJCF scene meta, snapshots
       sandbox/         # QuickJS (JS/TS tier), later Pyodide (Python tier)
       fs/              # pluggable fs: OPFS default, lightning-fs/FSA adapters
+      project/         # template files, project.json + robot.manifest.json parsing
       replay/          # replay artifact format + checksums
+    catalog/           # parts catalog: types.ts, parts/*.json, Vite glob loader
     ui/                # React panels: FileTree, ComponentTree, Viewport, Chat, Editor
     assets/robots/     # seed MJCF models (license-verified)
-  harness/             # Node determinism harness: same WASM, same sandbox, golden checksums
+  harness/             # Node determinism harness + catalog validator
 ```
 
 Single npm package for now; the `core/` vs `ui/` boundary is drawn so `core/` can later become a package consumed by both the app and the Node CI harness.
@@ -70,6 +74,7 @@ npm run dev              # IDE at http://localhost:5173 (Chromium recommended)
 npm run build            # tsc -b + vite production build
 npm run determinism      # headless Node run of the same engine; verifies harness/golden.json
 npm run determinism -- --update   # re-golden after an INTENTIONAL determinism-relevant change
+npm run catalog:check    # validates every src/catalog/parts/*.json record
 ```
 
 Phase 1 status (verified July 2026): browser worker and Node harness produce bit-identical state
@@ -83,3 +88,12 @@ hashes for the template arm (e.g. tick 130 → `17827378364a4c54` in both). Gotc
   before React effects; drive the app with playwright-core + the installed Chrome instead.
 - `mj_id2name` returns heap garbage for unnamed entities; `SimEngine.objName` round-trips
   through `mj_name2id` to validate.
+- Fixed grid tracks do not clip their items: `min-width: auto` lets one wide row (e.g. an
+  actuator row with a part badge) push a whole column under its neighbor, where later DOM
+  paints over it and clicks silently stop landing. Guard columns with `min-width: 0`.
+
+Catalog rules: every spec value in `src/catalog/parts/*.json` must be verifiable against the
+record's `sources`, with a `provenance` line saying when/against what it was verified. Sparse
+records are correct; plausible-but-unverified numbers (and guessed prices) are bugs. The
+research digest has already been caught wrong twice (Dynamixel torque, Mid-360 min range) —
+always re-verify against the vendor page before adding numbers.

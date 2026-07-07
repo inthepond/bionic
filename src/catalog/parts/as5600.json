@@ -1,0 +1,19 @@
+{
+  "id": "as5600",
+  "name": "AS5600",
+  "manufacturer": "ams OSRAM",
+  "category": "sensing",
+  "kind": "encoder",
+  "summary": "Contactless 12-bit magnetic rotary position sensor; the default joint encoder for hobby and open-source actuators.",
+  "specs": {
+    "resolution": "12-bit (4096 positions/rev)",
+    "sensing": "contactless, diametric magnet over the chip",
+    "outputs": "I2C, plus analog or PWM output"
+  },
+  "interfaces": ["I2C", "PWM/analog out"],
+  "priceNote": "breakout modules commonly a few dollars",
+  "sources": [
+    { "label": "ams OSRAM AS5600 product page", "url": "https://ams-osram.com/products/sensor-solutions/position-sensors/ams-as5600-position-sensor" }
+  ],
+  "provenance": "Research pass July 2026 against the ams OSRAM product page."
+}

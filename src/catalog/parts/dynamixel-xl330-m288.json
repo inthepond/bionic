@@ -1,0 +1,20 @@
+{
+  "id": "dynamixel-xl330-m288",
+  "name": "Dynamixel XL330-M288-T",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "Ultra-light 18 g smart servo for small desktop robots; full position/velocity/current control over a TTL bus.",
+  "specs": {
+    "stall torque": "0.52 N.m at 5.0 V / 1.47 A (0.42 at 3.7 V, 0.60 at 6.0 V)",
+    "operating voltage": "3.7-6.0 V (recommended 5.0 V)",
+    "resolution": "4096 pulse/rev",
+    "weight": "18 g"
+  },
+  "interfaces": ["TTL half-duplex serial bus (daisy-chain)"],
+  "sources": [
+    { "label": "ROBOTIS e-Manual: XL330-M288", "url": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/" }
+  ],
+  "provenance": "Verified 2026-07-07 against the ROBOTIS e-Manual performance table.",
+  "notes": "Runs from 1S lithium or USB-level power; pairs naturally with small MCU boards."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "dynamixel-xm430-w350",
+  "name": "Dynamixel XM430-W350",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "Workhorse 12 V smart servo for research arms; metal gears, current-based torque control, low backlash.",
+  "specs": {
+    "stall torque": "4.1 N.m at 12.0 V / 2.3 A",
+    "no-load speed": "46 rpm at 12 V",
+    "backlash": "15 arcmin (0.25 deg)",
+    "operating voltage": "10.0-14.8 V (recommended 12.0 V)",
+    "resolution": "4096 pulse/rev",
+    "weight": "82 g"
+  },
+  "interfaces": ["RS-485", "TTL serial bus"],
+  "sources": [
+    { "label": "ROBOTIS e-Manual: XM430-W350", "url": "https://emanual.robotis.com/docs/en/dxl/x/xm430-w350/" }
+  ],
+  "provenance": "Verified 2026-07-07 against the ROBOTIS e-Manual performance table."
+}

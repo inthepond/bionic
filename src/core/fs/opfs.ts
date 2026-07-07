@@ -39,9 +39,13 @@ export async function openOpfsProject(projectName = 'default'): Promise<ProjectS
       await writable.close();
     },
     async ensureSeeded(files) {
-      const existing = await store.list();
-      if (existing.length > 0) return;
-      for (const f of files) await store.write(f.path, f.content);
+      // Seed each missing file individually, so projects created before a
+      // template file existed (e.g. robot.manifest.json) gain it on next boot
+      // without touching files the user has edited.
+      const existing = new Set(await store.list());
+      for (const f of files) {
+        if (!existing.has(f.path)) await store.write(f.path, f.content);
+      }
     },
   };
   return store;

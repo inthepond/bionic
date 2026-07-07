@@ -1,0 +1,20 @@
+{
+  "id": "mjbots-moteus-r4",
+  "name": "mjbots moteus-r4",
+  "manufacturer": "mjbots",
+  "category": "actuation",
+  "kind": "bldc-driver",
+  "summary": "The reference open-source brushless FOC controller for legged robots; drives quasi-direct-drive actuators at up to 900 W.",
+  "specs": {
+    "peak electrical power": "900 W at 30 V (r4.11)",
+    "voltage input": "10-44 V",
+    "control rate": "15-30 kHz",
+    "mcu": "STM32G4"
+  },
+  "interfaces": ["CAN-FD"],
+  "openSource": { "hardware": true, "firmware": true, "license": "Apache-2.0" },
+  "sources": [
+    { "label": "mjbots/moteus on GitHub", "url": "https://github.com/mjbots/moteus" }
+  ],
+  "provenance": "Verified 2026-07-07 against the version comparison table in the mjbots/moteus README."
+}

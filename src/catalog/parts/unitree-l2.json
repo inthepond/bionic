@@ -1,0 +1,23 @@
+{
+  "id": "unitree-l2",
+  "name": "Unitree 4D LiDAR L2",
+  "manufacturer": "Unitree",
+  "category": "sensing",
+  "kind": "lidar-3d",
+  "summary": "Low-cost hemispherical 3D lidar with built-in IMU; the budget entry point for 3D SLAM on mobile robots.",
+  "specs": {
+    "field of view": "360 x 96 deg",
+    "detection range": "30 m at 90% reflectivity (blind spot 0.05 m)",
+    "point rate": "64,000 points/s effective (128,000 sampling)",
+    "accuracy": "<= 2.0 cm",
+    "weight": "230 g",
+    "extras": "built-in 3-axis accel + gyro"
+  },
+  "interfaces": ["Ethernet (UDP)", "TTL UART"],
+  "priceUsd": 419,
+  "priceNote": "vendor list price",
+  "sources": [
+    { "label": "Unitree 4D LiDAR L2 product page", "url": "https://www.unitree.com/L2" }
+  ],
+  "provenance": "Verified 2026-07-07 against the Unitree product page."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "teensy41",
+  "name": "Teensy 4.1",
+  "manufacturer": "PJRC",
+  "category": "compute",
+  "kind": "mcu",
+  "summary": "600 MHz Cortex-M7 microcontroller board; the high-rate real-time choice for motor control loops (SimpleFOC-supported).",
+  "specs": {
+    "cpu": "NXP iMXRT1062, ARM Cortex-M7 at 600 MHz",
+    "role": "hard real-time control loops, multi-bus robots"
+  },
+  "interfaces": ["UART x8", "I2C", "SPI", "CAN (x3, incl. CAN-FD)", "USB host + device", "Ethernet"],
+  "sources": [
+    { "label": "PJRC Teensy 4.1 product page", "url": "https://www.pjrc.com/store/teensy41.html" }
+  ],
+  "provenance": "Research pass July 2026 against the PJRC product page."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "feetech-sts3215",
+  "name": "Feetech STS3215",
+  "manufacturer": "Feetech",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "Budget serial-bus servo with magnetic encoder feedback; the standard actuator of the LeRobot SO-101 arm.",
+  "specs": {
+    "stall torque": "30 kg.cm (2.94 N.m) at 12 V",
+    "operating voltage": "7.4-12 V (per variant)",
+    "position feedback": "12-bit magnetic encoder",
+    "telemetry": "position, speed, load, voltage, current, temperature"
+  },
+  "interfaces": ["TTL serial bus (daisy-chain)"],
+  "priceUsd": 15,
+  "priceNote": "typical street price per unit",
+  "sources": [
+    { "label": "ServoDatabase: STS3215", "url": "https://servodatabase.com/servo/feetech/sts3215" },
+    { "label": "Seeed Studio product page", "url": "https://www.seeedstudio.com/Bus-Servo-Motors-High-Torque-Feetech-STS3215-p-6539.html" }
+  ],
+  "provenance": "Research pass July 2026, cross-checked against ServoDatabase and the Seeed Studio listing. 7.4 V and 12 V variants exist; torque figure is the 12 V variant.",
+  "notes": "Used by the HuggingFace LeRobot SO-ARM100/SO-101 open-source arms."
+}

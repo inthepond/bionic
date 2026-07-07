@@ -1,0 +1,19 @@
+{
+  "id": "livox-mid-360",
+  "name": "Livox Mid-360",
+  "manufacturer": "Livox",
+  "category": "sensing",
+  "kind": "lidar-3d",
+  "summary": "Dome-view 3D lidar for indoor mobile robots; hemispherical coverage with a very short blind zone.",
+  "specs": {
+    "field of view": "360 x 59 deg",
+    "detection range": "0.1-40 m at 10% reflectivity (70 m at 80%)",
+    "weight": "265 g",
+    "dimensions": "65 x 65 x 60 mm"
+  },
+  "interfaces": ["100BASE-T1 Ethernet"],
+  "sources": [
+    { "label": "Livox Mid-360 product page", "url": "https://www.livoxtech.com/mid-360" }
+  ],
+  "provenance": "Verified 2026-07-07 against the Livox product page."
+}

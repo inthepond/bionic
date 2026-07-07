@@ -1,0 +1,20 @@
+{
+  "id": "mjbots-moteus-c1",
+  "name": "mjbots moteus-c1",
+  "manufacturer": "mjbots",
+  "category": "actuation",
+  "kind": "bldc-driver",
+  "summary": "Compact open-source brushless FOC controller with integrated encoder input, for building custom quasi-direct-drive joints.",
+  "specs": {
+    "peak electrical power": "250 W at 28 V",
+    "voltage input": "10-51 V",
+    "dimensions": "38 x 38 x 9 mm",
+    "control": "field-oriented torque/velocity/position"
+  },
+  "interfaces": ["CAN-FD"],
+  "openSource": { "hardware": true, "firmware": true, "license": "Apache-2.0" },
+  "sources": [
+    { "label": "mjbots/moteus on GitHub", "url": "https://github.com/mjbots/moteus" }
+  ],
+  "provenance": "Verified 2026-07-07 against the version comparison table in the mjbots/moteus README."
+}

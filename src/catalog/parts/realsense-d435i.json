@@ -1,0 +1,17 @@
+{
+  "id": "realsense-d435i",
+  "name": "RealSense D435i",
+  "manufacturer": "RealSense Inc.",
+  "category": "sensing",
+  "kind": "depth-camera",
+  "summary": "Stereo depth camera with built-in IMU; the long-standing research default for RGB-D perception and manipulation datasets.",
+  "specs": {
+    "depth technology": "active IR stereo, global shutter depth sensors",
+    "extras": "built-in IMU for motion-aware depth"
+  },
+  "interfaces": ["USB-C (USB 3.1)"],
+  "sources": [
+    { "label": "RealSense depth camera D435i page", "url": "https://www.intelrealsense.com/depth-camera-d435i/" }
+  ],
+  "provenance": "Research pass July 2026. RealSense operates as an independent company since July 2025; the D400 line remains in production. Record kept sparse pending direct datasheet verification."
+}

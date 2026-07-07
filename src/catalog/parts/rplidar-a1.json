@@ -1,0 +1,18 @@
+{
+  "id": "rplidar-a1",
+  "name": "Slamtec RPLIDAR A1",
+  "manufacturer": "Slamtec",
+  "category": "sensing",
+  "kind": "lidar-2d",
+  "summary": "The classic entry-level 2D spinning lidar for planar SLAM and teaching robots.",
+  "specs": {
+    "scan type": "2D, 360 deg",
+    "sample rate": "8,000+ samples/s",
+    "scan rate": "2-10 Hz (adjustable via motor PWM)"
+  },
+  "interfaces": ["UART serial (USB adapter included)"],
+  "sources": [
+    { "label": "Slamtec RPLIDAR A1 product page", "url": "http://www.slamtec.com/en/lidar/a1" }
+  ],
+  "provenance": "Verified 2026-07-07 against the Slamtec product page; range figure omitted because the page overview does not state it."
+}

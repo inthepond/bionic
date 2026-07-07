@@ -1,0 +1,19 @@
+{
+  "id": "jetson-orin-nano-super",
+  "name": "Jetson Orin Nano Super",
+  "manufacturer": "NVIDIA",
+  "category": "compute",
+  "kind": "ai-edge",
+  "summary": "Edge AI computer for onboard neural inference: vision policies, VLA models, and learned controllers at the edge.",
+  "specs": {
+    "ai performance": "67 TOPS (INT8)",
+    "role": "onboard GPU inference (perception and learned policies)"
+  },
+  "interfaces": ["USB 3.2", "Gigabit Ethernet", "GPIO", "CSI camera", "M.2"],
+  "priceUsd": 249,
+  "priceNote": "vendor developer-kit price",
+  "sources": [
+    { "label": "NVIDIA Jetson Orin Nano Super page", "url": "https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit/" }
+  ],
+  "provenance": "Research pass July 2026 against the NVIDIA announcement and product page."
+}

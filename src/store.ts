@@ -3,6 +3,7 @@ import type { GeomMeta, SimInfo } from './core/sim/engine';
 import type { WorkerRequest, WorkerResponse } from './core/sim/protocol';
 import { openOpfsProject, type ProjectStore } from './core/fs/opfs';
 import { TEMPLATE_FILES, parseProjectConfig } from './core/project/template';
+import { MANIFEST_PATH, parseManifest, serializeManifest, withAssignment } from './core/project/manifest';
 import { runAgentTurn, abortAgentTurn, type ChatItem } from './core/agent/agent';
 
 export type SimStatus = 'idle' | 'loading' | 'running' | 'paused' | 'error';
@@ -56,6 +57,7 @@ interface AppState {
   pause(): void;
   resume(): void;
   reset(): void;
+  assignPart(componentKey: string, partId: string | null): Promise<void>;
   setApiKey(key: string): void;
   setModel(model: string): void;
   sendChat(text: string): Promise<void>;
@@ -254,6 +256,12 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ simError: null, simStatus: 'loading' });
       autoStartOnReady = true;
       sendToWorker({ type: 'reset' });
+    },
+
+    async assignPart(componentKey, partId) {
+      const manifest = parseManifest(get().files[MANIFEST_PATH]);
+      const next = withAssignment(manifest, componentKey, partId);
+      await persistFile(MANIFEST_PATH, serializeManifest(next));
     },
 
     setApiKey(key) {

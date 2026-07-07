@@ -1,0 +1,17 @@
+{
+  "id": "esp32-devkit",
+  "name": "ESP32 DevKit",
+  "manufacturer": "Espressif",
+  "category": "compute",
+  "kind": "mcu",
+  "summary": "Wi-Fi + Bluetooth microcontroller board; the cheapest path to a wirelessly commanded robot and bionic's future hardware-bridge target.",
+  "specs": {
+    "wireless": "Wi-Fi + Bluetooth on-module",
+    "role": "real-time servo/sensor bus master with wireless uplink"
+  },
+  "interfaces": ["UART", "I2C", "SPI", "PWM", "Wi-Fi", "BLE"],
+  "sources": [
+    { "label": "Espressif ESP32 product page", "url": "https://www.espressif.com/en/products/socs/esp32" }
+  ],
+  "provenance": "Research pass July 2026. The ODRI open robotics master board is ESP32-based, which is the precedent for using it as a robot bus master."
+}
