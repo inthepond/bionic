@@ -1,0 +1,29 @@
+{
+  "id": "dynamixel-xh430-v350",
+  "name": "Dynamixel XH430-V350",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "3.3 N.m (at 24 V, 0.7 A, 4.714 Nm/A)",
+    "no-load speed": "31 rev/min (at 24 V)",
+    "operating voltage": "24.0 V (Recommended : 24.0 V)",
+    "resolution": "4096 pulse/rev",
+    "backlash": "15 arcmin (0.25 deg)",
+    "gear ratio": "353.5 : 1",
+    "weight": "82 g",
+    "dimensions": "28.5 x 46.5 x 34 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "RS-485 multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XH430-V350",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xh430-v350/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

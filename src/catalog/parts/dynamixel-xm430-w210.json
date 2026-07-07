@@ -1,0 +1,30 @@
+{
+  "id": "dynamixel-xm430-w210",
+  "name": "Dynamixel XM430-W210",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "2.7 N.m (at 11.1 V, 2.1 A, 1.286 Nm/A); 3.0 N.m (at 12.0 V, 2.3 A, 1.304 Nm/A); 3.7 N.m (at 14.8 V, 2.7 A, 1.370 Nm/A)",
+    "no-load speed": "70 rev/min (at 11.1 V); 77 rev/min (at 12.0 V); 95 rev/min (at 14.8 V)",
+    "operating voltage": "10.0 ~ 14.8 V (Recommended : 12.0 V)",
+    "resolution": "4096 pulse/rev",
+    "backlash": "15 arcmin (0.25 deg)",
+    "gear ratio": "212.6 : 1",
+    "weight": "82 g",
+    "dimensions": "28.5 x 46.5 x 34 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "RS-485 multidrop bus",
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XM430-W210",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xm430-w210/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

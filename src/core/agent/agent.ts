@@ -14,6 +14,20 @@ export interface AgentHost extends ToolContext {
 }
 
 const MAX_ITERATIONS = 24;
+const MAX_WEB_SEARCHES = 5;
+
+/**
+ * Server-side web search executes on Anthropic's infrastructure (billed per
+ * search to the user's key); the newer dynamic-filtering variant needs a
+ * 4.6+/Sonnet-5/Opus-4.7+ model, older models get the basic one.
+ */
+function webSearchToolFor(model: string): Anthropic.ToolUnion {
+  const modern =
+    /^claude-(opus-4-[6-9]|sonnet-4-6|sonnet-5|fable|mythos)/.test(model);
+  return modern
+    ? { type: 'web_search_20260209', name: 'web_search', max_uses: MAX_WEB_SEARCHES }
+    : { type: 'web_search_20250305', name: 'web_search', max_uses: MAX_WEB_SEARCHES };
+}
 
 // Conversation history lives for the session; checkpoint restores annotate it
 // rather than rewriting it.
@@ -38,6 +52,8 @@ function toolSummary(name: string, input: Record<string, unknown>): string {
       return `${Number(input.seconds) || 0}s`;
     case 'read_telemetry':
       return Array.isArray(input.signals) ? input.signals.join(', ') : 'summary';
+    case 'save_part':
+      return String((input.record as { id?: unknown } | undefined)?.id ?? '');
     default:
       return '';
   }
@@ -61,7 +77,7 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
           max_tokens: 16000,
           thinking: { type: 'adaptive' },
           system: buildSystem(files, info),
-          tools: AGENT_TOOLS,
+          tools: [...AGENT_TOOLS, webSearchToolFor(model)],
           messages: conversation,
         },
         { signal: activeAbort.signal },
@@ -70,9 +86,23 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
       // Echo the full content (including thinking blocks) back into history.
       conversation.push({ role: 'assistant', content: response.content });
 
+      let lastSearchQuery = '';
       for (const block of response.content) {
         if (block.type === 'text' && block.text.trim()) {
           host.emit({ kind: 'assistant', text: block.text });
+        } else if (block.type === 'server_tool_use') {
+          // Executed server-side; render the call so the user sees the search.
+          lastSearchQuery = String((block.input as { query?: unknown } | null)?.query ?? '');
+          host.emit({ kind: 'tool', tool: block.name, summary: lastSearchQuery, status: 'running' });
+        } else if (block.type === 'web_search_tool_result') {
+          if (Array.isArray(block.content)) {
+            host.updateLast({
+              status: 'ok',
+              summary: `${lastSearchQuery} (${block.content.length} results)`,
+            } as Partial<ChatItem>);
+          } else {
+            host.updateLast({ status: 'error', detail: block.content.error_code } as Partial<ChatItem>);
+          }
         }
       }
 
@@ -80,6 +110,9 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
         host.emit({ kind: 'system', text: 'the model declined this request' });
         return;
       }
+
+      // The API pauses long server-tool turns; resend the conversation as-is.
+      if (response.stop_reason === 'pause_turn') continue;
 
       const toolUses = response.content.filter(
         (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',

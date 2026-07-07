@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useAppStore } from '../store';
 import { MANIFEST_PATH, parseManifest, type RobotManifest } from '../core/project/manifest';
-import { CATALOG, alternativesFor, formatPrice, partById } from '../catalog';
-import type { PartRecord } from '../catalog/types';
+import { alternativesFor, formatPrice, mergedCatalog, partById, partsInCategory } from '../catalog';
+import type { PartCategory, PartRecord } from '../catalog/types';
 
 interface TreeNode {
   kind: 'body' | 'joint' | 'geom' | 'site' | 'actuator' | 'sensor' | 'compute';
@@ -98,16 +98,18 @@ function PartBadge({ part }: { part: PartRecord | undefined }) {
 
 function Node({
   node,
+  parts,
   manifest,
   selectedKey,
   onSelect,
 }: {
   node: TreeNode;
+  parts: PartRecord[];
   manifest: RobotManifest;
   selectedKey: string | null;
   onSelect: (key: string) => void;
 }) {
-  const part = node.selectKey ? partById(manifest.assignments[node.selectKey] ?? '') : undefined;
+  const part = node.selectKey ? partById(parts, manifest.assignments[node.selectKey] ?? '') : undefined;
   const row = (
     <span className={`ctree-row kind-${node.kind}`}>
       <span className="ctree-kind">{node.kind}</span>
@@ -134,7 +136,7 @@ function Node({
       <summary>{row}</summary>
       <div className="ctree-children">
         {node.children.map((c, i) => (
-          <Node key={`${c.label}-${i}`} node={c} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
+          <Node key={`${c.label}-${i}`} node={c} parts={parts} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
         ))}
       </div>
     </details>
@@ -161,12 +163,23 @@ function Group({
   );
 }
 
+/** Which catalog category a manifest facet draws its parts from. */
+const FACET_CATEGORY: Record<string, PartCategory> = {
+  actuator: 'actuation',
+  compute: 'compute',
+  power: 'power',
+  gripper: 'end-effector',
+  sensor: 'sensing',
+};
+
 function PartDetailCard({
   selectedKey,
+  parts,
   manifest,
   onClose,
 }: {
   selectedKey: string;
+  parts: PartRecord[];
   manifest: RobotManifest;
   onClose: () => void;
 }) {
@@ -175,10 +188,10 @@ function PartDetailCard({
     selectedKey.slice(0, selectedKey.indexOf(':')),
     selectedKey.slice(selectedKey.indexOf(':') + 1),
   ];
-  const part = partById(manifest.assignments[selectedKey] ?? '');
+  const part = partById(parts, manifest.assignments[selectedKey] ?? '');
   const options = part
-    ? alternativesFor(part)
-    : CATALOG.filter((p) => p.category === (facet === 'compute' ? 'compute' : 'actuation'));
+    ? alternativesFor(parts, part)
+    : partsInCategory(parts, FACET_CATEGORY[facet] ?? 'actuation');
 
   return (
     <div className="part-card">
@@ -246,7 +259,7 @@ function PartDetailCard({
   );
 }
 
-function BomStrip({ manifest }: { manifest: RobotManifest }) {
+function BomStrip({ parts, manifest }: { parts: PartRecord[]; manifest: RobotManifest }) {
   const lines = useMemo(() => {
     const counts = new Map<string, number>();
     for (const partId of Object.values(manifest.assignments)) {
@@ -256,7 +269,7 @@ function BomStrip({ manifest }: { manifest: RobotManifest }) {
     let unpriced = 0;
     const rows: { part: PartRecord; count: number; subtotal: number | null }[] = [];
     for (const [partId, count] of [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const part = partById(partId);
+      const part = partById(parts, partId);
       if (!part) continue;
       if (part.priceUsd !== undefined) {
         const subtotal = part.priceUsd * count;
@@ -268,7 +281,7 @@ function BomStrip({ manifest }: { manifest: RobotManifest }) {
       }
     }
     return { rows, total, unpriced };
-  }, [manifest]);
+  }, [parts, manifest]);
 
   if (lines.rows.length === 0) return null;
   return (
@@ -293,21 +306,24 @@ function BomStrip({ manifest }: { manifest: RobotManifest }) {
 }
 
 export function ComponentTree() {
-  const xml = useAppStore((s) => s.files['robot.xml']);
-  const manifestJson = useAppStore((s) => s.files[MANIFEST_PATH]);
+  const files = useAppStore((s) => s.files);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const parsed = useMemo(() => parseMjcf(xml ?? ''), [xml]);
-  const manifest = useMemo(() => parseManifest(manifestJson), [manifestJson]);
+  const parsed = useMemo(() => parseMjcf(files['robot.xml'] ?? ''), [files]);
+  const manifest = useMemo(() => parseManifest(files[MANIFEST_PATH]), [files]);
+  const parts = useMemo(() => mergedCatalog(files), [files]);
 
-  const computeNodes: TreeNode[] = Object.keys(manifest.assignments)
-    .filter((key) => key.startsWith('compute:'))
-    .sort()
-    .map((key) => ({
-      kind: 'compute',
-      label: key.slice('compute:'.length),
-      selectKey: key,
-      children: [],
-    }));
+  // Every non-actuator manifest facet (compute:main, power:main, gripper:...)
+  // renders as its own group; actuators attach to their MJCF nodes above.
+  const facetGroups = useMemo(() => {
+    const groups = new Map<string, TreeNode[]>();
+    for (const key of Object.keys(manifest.assignments).sort()) {
+      const facet = key.slice(0, key.indexOf(':'));
+      if (facet === 'actuator' || facet === '') continue;
+      const node: TreeNode = { kind: 'compute', label: key.slice(facet.length + 1), selectKey: key, children: [] };
+      groups.set(facet, [...(groups.get(facet) ?? []), node]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [manifest]);
 
   const onSelect = (key: string) => setSelectedKey((prev) => (prev === key ? null : key));
 
@@ -317,34 +333,34 @@ export function ComponentTree() {
       <div className="panel-body ctree">
         {parsed.error && <div className="ctree-error">{parsed.error}</div>}
         {parsed.bodies.map((b, i) => (
-          <Node key={`${b.label}-${i}`} node={b} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
+          <Node key={`${b.label}-${i}`} node={b} parts={parts} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
         ))}
         {parsed.actuators.length > 0 && (
           <Group label="actuation">
             {parsed.actuators.map((a, i) => (
-              <Node key={`${a.label}-${i}`} node={a} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
+              <Node key={`${a.label}-${i}`} node={a} parts={parts} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
             ))}
           </Group>
         )}
         {parsed.sensors.length > 0 && (
           <Group label="sensing">
             {parsed.sensors.map((s, i) => (
-              <Node key={`${s.label}-${i}`} node={s} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
+              <Node key={`${s.label}-${i}`} node={s} parts={parts} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
             ))}
           </Group>
         )}
-        {computeNodes.length > 0 && (
-          <Group label="compute">
-            {computeNodes.map((c) => (
-              <Node key={c.selectKey} node={c} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
+        {facetGroups.map(([facet, nodes]) => (
+          <Group key={facet} label={facet}>
+            {nodes.map((c) => (
+              <Node key={c.selectKey} node={c} parts={parts} manifest={manifest} selectedKey={selectedKey} onSelect={onSelect} />
             ))}
           </Group>
-        )}
+        ))}
       </div>
       {selectedKey && (
-        <PartDetailCard selectedKey={selectedKey} manifest={manifest} onClose={() => setSelectedKey(null)} />
+        <PartDetailCard selectedKey={selectedKey} parts={parts} manifest={manifest} onClose={() => setSelectedKey(null)} />
       )}
-      <BomStrip manifest={manifest} />
+      <BomStrip parts={parts} manifest={manifest} />
     </div>
   );
 }

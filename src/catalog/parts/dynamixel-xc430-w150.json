@@ -1,0 +1,28 @@
+{
+  "id": "dynamixel-xc430-w150",
+  "name": "Dynamixel XC430-W150",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "1.2 N.m (at 9.0 V, 1.1 A, 1.091 Nm/A); 1.4 N.m (at 11.1 V, 1.3 A, 1.077 Nm/A); 1.6 N.m (at 12.0 V, 1.4 A, 1.143 Nm/A)",
+    "no-load speed": "80 rev/min (at 9.0 V); 99 rev/min (at 11.1 V); 106 rev/min (at 12.0 V)",
+    "operating voltage": "6.5 ~ 14.8 V (Recommended : 12.0 V)",
+    "resolution": "4096 pulse/rev",
+    "gear ratio": "159.59 : 1",
+    "weight": "65 g",
+    "dimensions": "28.5 x 46.5 x 34 mm",
+    "feedback": "Position, Velocity, Load, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XC430-W150",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xc430-w150/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

@@ -1,0 +1,28 @@
+{
+  "id": "dynamixel-xl430-w250",
+  "name": "Dynamixel XL430-W250",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "1.0 N.m (at 9.0 V, 1.0 A, 1.000 Nm/A); 1.4 N.m (at 11.1 V, 1.3 A, 1.077 Nm/A); 1.5 N.m (at 12.0 V, 1.4 A, 1.071 Nm/A)",
+    "no-load speed": "47 rev/min (at 9.0 V); 57 rev/min (at 11.1 V); 61 rev/min (at 12.0 V)",
+    "operating voltage": "6.5 ~ 12.0 V (Recommended : 11.1 V) (lithium-ion battery 3 Cell)",
+    "resolution": "4096 pulse/rev",
+    "gear ratio": "258.5 : 1",
+    "weight": "57.2 g",
+    "dimensions": "28.5 x 46.5 x 34 mm",
+    "feedback": "Position, Velocity, Load, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XL430-W250",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

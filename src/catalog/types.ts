@@ -1,4 +1,4 @@
-export type PartCategory = 'actuation' | 'sensing' | 'compute';
+export type PartCategory = 'actuation' | 'sensing' | 'compute' | 'power' | 'end-effector';
 
 export type PartKind =
   | 'smart-servo'
@@ -10,7 +10,10 @@ export type PartKind =
   | 'depth-camera'
   | 'mcu'
   | 'sbc'
-  | 'ai-edge';
+  | 'ai-edge'
+  | 'regulator'
+  | 'psu'
+  | 'gripper';
 
 export const KIND_TO_CATEGORY: Record<PartKind, PartCategory> = {
   'smart-servo': 'actuation',
@@ -23,6 +26,9 @@ export const KIND_TO_CATEGORY: Record<PartKind, PartCategory> = {
   mcu: 'compute',
   sbc: 'compute',
   'ai-edge': 'compute',
+  regulator: 'power',
+  psu: 'power',
+  gripper: 'end-effector',
 };
 
 export interface PartSource {

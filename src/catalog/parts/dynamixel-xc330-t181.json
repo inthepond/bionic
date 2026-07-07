@@ -1,0 +1,28 @@
+{
+  "id": "dynamixel-xc330-t181",
+  "name": "Dynamixel XC330-T181",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "0.65 N.m (at 9.0 V, 0.61 A, 1.066 Nm/A) ; 0.76 N.m (at 11.1 V, 0.80 A, 0.950 Nm/A) ; 0.80 N.m (at 12.0 V, 0.88 A, 0.909 Nm/A)",
+    "no-load speed": "83 rev/min (at 9.0 V) ; 104 rev/min (at 11.1 V) ; 113 rev/min (at 12.0 V)",
+    "operating voltage": "6.5 ~ 12.0 V (Recommended : 11.1 V)",
+    "resolution": "4096 pulse/rev",
+    "gear ratio": "180.62 : 1",
+    "weight": "23 g",
+    "dimensions": "20.0 x 34.0 x 26.0 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XC330-T181",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xc330-t181/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

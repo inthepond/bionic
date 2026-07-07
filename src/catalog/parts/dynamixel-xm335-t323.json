@@ -1,0 +1,28 @@
+{
+  "id": "dynamixel-xm335-t323",
+  "name": "Dynamixel XM335-T323",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "0.85 N.m (at 9.0 V, 0.61A, 1.397 N.m/A) ; 1.03 N.m (at 11.1 V, 0.80A, 1.290 N.m/A) ; 1.12 N.m (at 12.0 V, 0.88A, 1.274 N.m/A)",
+    "no-load speed": "43 rev/min (at 9.0 V) ; 53 rev/min (at 11.1 V) ; 57 rev/min (at 12.0 V)",
+    "operating voltage": "6.5 ~ 12.0 V (Recommended : 11.1 V)",
+    "resolution": "4096 pulse/rev",
+    "gear ratio": "323.04 : 1",
+    "weight": "27 g",
+    "dimensions": "19.0 x 35.0 x 22.0 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XM335-T323",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xm335-t323/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

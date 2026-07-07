@@ -1,0 +1,30 @@
+{
+  "id": "dynamixel-xh540-w150",
+  "name": "Dynamixel XH540-W150",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "6.6 N.m (at 11.1 V, 4.5 A, 1.467 Nm/A); 7.1 N.m (at 12.0 V, 4.9 A, 1.449 Nm/A); 8.5 N.m (at 14.8 V, 5.9 A, 1.441 Nm/A)",
+    "no-load speed": "66 rev/min (at 11.1 V); 70 rev/min (at 12.0 V); 86 rev/min (at 14.8 V)",
+    "operating voltage": "10.0 ~ 14.8 V (Recommended : 12.0 V)",
+    "resolution": "4096 pulse/rev",
+    "backlash": "15 arcmin (0.25 deg)",
+    "gear ratio": "152.3 : 1",
+    "weight": "165 g",
+    "dimensions": "33.5 x 58.5 x 44 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "RS-485 multidrop bus",
+    "TTL multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XH540-W150",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xh540-w150/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

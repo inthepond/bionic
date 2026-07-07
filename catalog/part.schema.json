@@ -14,7 +14,7 @@
     },
     "name": { "type": "string", "minLength": 1 },
     "manufacturer": { "type": "string", "minLength": 1 },
-    "category": { "enum": ["actuation", "sensing", "compute"] },
+    "category": { "enum": ["actuation", "sensing", "compute", "power", "end-effector"] },
     "kind": {
       "enum": [
         "smart-servo",
@@ -26,7 +26,10 @@
         "depth-camera",
         "mcu",
         "sbc",
-        "ai-edge"
+        "ai-edge",
+        "regulator",
+        "psu",
+        "gripper"
       ],
       "description": "Must belong to the declared category (see KIND_TO_CATEGORY in src/catalog/types.ts)"
     },

@@ -2,7 +2,10 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { SimInfo } from '../sim/engine';
 import type { FastForwardResult, TelemetryQuery } from '../sim/protocol';
 import { MANIFEST_PATH, parseManifest } from '../project/manifest';
-import { CATALOG } from '../../catalog';
+import { mergedCatalog } from '../../catalog';
+import { validatePartRecord } from '../../catalog/validate';
+import { KIND_TO_CATEGORY } from '../../catalog/types';
+import type { PartRecord } from '../../catalog/types';
 
 /**
  * The five tools from DESIGN.md section 3.7. Robot-model edits go through
@@ -77,8 +80,54 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
     name: 'query_robot',
     description:
       'Introspect the loaded robot: joints (with addresses), actuators (with ctrl ranges), sensors, timestep, project files, ' +
-      'the part assignments from robot.manifest.json, and the built-in parts catalog (id, name, kind, price).',
+      'the part assignments from robot.manifest.json, and the parts catalog (built-in plus this project\'s custom records).',
     input_schema: { type: 'object' as const, properties: {}, required: [] },
+  },
+  {
+    name: 'save_part',
+    description:
+      'Add a real-world part to this project\'s catalog as part.<id>.json (or update an existing one). The record is validated ' +
+      'against the catalog contract before it is written. Integrity rules: every spec value must come from a source you actually ' +
+      'read in this conversation (use web_search; prefer vendor pages and datasheets), listed in `sources`; `provenance` must say ' +
+      'when and against what you verified; omit `priceUsd` unless a source states it. A sparse record is correct — a ' +
+      'plausible-but-unverified number is a bug.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        record: {
+          type: 'object',
+          description: 'The full part record',
+          properties: {
+            id: { type: 'string', description: 'kebab-case identifier, e.g. "dynamixel-xl430-w250"' },
+            name: { type: 'string' },
+            manufacturer: { type: 'string' },
+            category: { type: 'string', enum: ['actuation', 'sensing', 'compute', 'power', 'end-effector'] },
+            kind: { type: 'string', enum: Object.keys(KIND_TO_CATEGORY) },
+            summary: { type: 'string', description: 'One sentence: what it is and why you would pick it' },
+            specs: {
+              type: 'object',
+              description: 'Flat map of verified spec lines; include units and measurement conditions',
+              additionalProperties: { type: 'string' },
+            },
+            interfaces: { type: 'array', items: { type: 'string' } },
+            priceUsd: { type: 'number' },
+            priceNote: { type: 'string' },
+            sources: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { label: { type: 'string' }, url: { type: 'string' } },
+                required: ['label', 'url'],
+              },
+            },
+            provenance: { type: 'string' },
+            notes: { type: 'string' },
+          },
+          required: ['id', 'name', 'manufacturer', 'category', 'kind', 'summary', 'specs', 'interfaces', 'sources', 'provenance'],
+        },
+      },
+      required: ['record'],
+    },
   },
 ];
 
@@ -175,7 +224,7 @@ export async function executeTool(
         files: Object.keys(files).sort(),
         project: files['project.json'] ?? null,
         partAssignments: parseManifest(files[MANIFEST_PATH]).assignments,
-        catalog: CATALOG.map((p) => ({
+        catalog: mergedCatalog(files).map((p) => ({
           id: p.id,
           name: p.name,
           category: p.category,
@@ -183,6 +232,17 @@ export async function executeTool(
           priceUsd: p.priceUsd ?? null,
         })),
       });
+    }
+
+    case 'save_part': {
+      const record = input.record as PartRecord;
+      const errors = validatePartRecord(record);
+      if (errors.length > 0) {
+        throw new Error(`part record rejected: ${errors.join('; ')}`);
+      }
+      const path = `part.${record.id}.json`;
+      await ctx.writeFile(path, JSON.stringify(record, null, 2) + '\n');
+      return JSON.stringify({ ok: true, path, id: record.id });
     }
 
     default:

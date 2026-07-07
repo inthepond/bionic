@@ -1,0 +1,23 @@
+{
+  "id": "pololu-d36v50f5",
+  "name": "Pololu D36V50F5",
+  "manufacturer": "Pololu",
+  "category": "power",
+  "kind": "regulator",
+  "summary": "5 V step-down regulator that runs logic and sensors from a robot's main battery; wide 5.5-50 V input covers 2S-12S packs.",
+  "specs": {
+    "output": "5 V (4% accuracy), synchronous buck",
+    "continuous current": "typically 5.5 A (3.5-8 A depending on input voltage)",
+    "input voltage": "5.5-50 V",
+    "efficiency": "80-95% typical",
+    "dimensions": "25.4 x 25.4 x 9.5 mm",
+    "protection": "reverse voltage, over-current, short-circuit, thermal shutdown"
+  },
+  "interfaces": ["through-hole pads (VIN, VOUT, GND, EN)"],
+  "priceUsd": 39.95,
+  "priceNote": "vendor single-unit price",
+  "sources": [
+    { "label": "Pololu product page", "url": "https://www.pololu.com/product/4091" }
+  ],
+  "provenance": "Verified 2026-07-07 against the Pololu product page."
+}

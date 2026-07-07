@@ -1,0 +1,21 @@
+{
+  "id": "robotis-rh-p12-rn",
+  "name": "ROBOTIS RH-P12-RN",
+  "manufacturer": "ROBOTIS",
+  "category": "end-effector",
+  "kind": "gripper",
+  "summary": "Self-contained parallel gripper on the Dynamixel bus: position/current control of the fingers with the same protocol as the arm servos.",
+  "specs": {
+    "stroke": "0-109 mm",
+    "max gripping force": "170 N",
+    "recommended payload": "5 kg",
+    "max closing speed": "75 mm/s",
+    "weight": "500 g",
+    "operating voltage": "24 V nominal"
+  },
+  "interfaces": ["RS-485 multidrop bus (Dynamixel protocol)"],
+  "sources": [
+    { "label": "ROBOTIS e-Manual: RH-P12-RN", "url": "https://emanual.robotis.com/docs/en/platform/rh_p12_rn/" }
+  ],
+  "provenance": "Verified 2026-07-07 against the ROBOTIS e-Manual."
+}

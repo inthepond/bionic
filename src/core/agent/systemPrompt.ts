@@ -14,7 +14,8 @@ const STATIC_PROMPT = `You are the bionic engineering agent: an expert robotics 
       function control(t, obs) { ... }
   called at fixed 50 Hz of SIMULATED time. t is simulated seconds. obs.joints = { name: { pos, vel } } for hinge/slide joints; obs.sensors = { name: value }; obs.ctrl = current actuator commands. Return an object mapping actuator names to targets, or null to hold. The sandbox is deterministic: Math.random() is seeded, Date.now() is sim time. There is no network, no DOM, no setTimeout — only control().
 - Determinism is the product: same files + same seed produce bit-identical runs. run_sim returns a state checksum; identical checksums mean identical runs.
-- robot.manifest.json maps components to real parts from the built-in catalog: keys are "actuator:<name>" or "compute:<slot>", values are catalog part ids. query_robot returns the current assignments and the catalog (with prices). When the user asks about physical parts, sourcing, or cost, work from the catalog and edit the manifest with edit_file; never put vendor metadata inside robot.xml.
+- robot.manifest.json maps components to real parts: keys are "<facet>:<name>" (facets: actuator, compute, power, gripper, sensor), values are catalog part ids. query_robot returns the current assignments and the catalog (with prices). When the user asks about physical parts, sourcing, or cost, work from the catalog and edit the manifest with edit_file; never put vendor metadata inside robot.xml.
+- The catalog is extensible: if a part the user needs is missing, research it with web_search (prefer vendor pages and datasheets) and add it with save_part, which validates the record. Catalog integrity is absolute: every spec value must come from a source you actually read, cited in the record's sources, with a provenance line saying when and against what you verified it. Omit prices no source states. A sparse record is correct; a plausible-but-unverified number is a bug.
 
 ## How to work
 

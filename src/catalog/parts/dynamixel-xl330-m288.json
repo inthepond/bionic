@@ -6,15 +6,24 @@
   "kind": "smart-servo",
   "summary": "Ultra-light 18 g smart servo for small desktop robots; full position/velocity/current control over a TTL bus.",
   "specs": {
-    "stall torque": "0.52 N.m at 5.0 V / 1.47 A (0.42 at 3.7 V, 0.60 at 6.0 V)",
-    "operating voltage": "3.7-6.0 V (recommended 5.0 V)",
+    "stall torque": "0.42 N.m (at 3.7 V, 1.11 A, 0.378 Nm/A) ; 0.52 N.m (at 5.0 V, 1.47 A, 0.354 Nm/A) ; 0.60 N.m (at 6.0 V, 1.74 A, 0.345 Nm/A)",
+    "no-load speed": "76 rev/min (at 3.7 V) ; 103 rev/min (at 5.0 V) ; 123 rev/min (at 6.0 V)",
+    "operating voltage": "3.7 ~ 6.0 V (Recommended : 5.0 V)",
     "resolution": "4096 pulse/rev",
-    "weight": "18 g"
+    "gear ratio": "288.4 : 1",
+    "weight": "18 g",
+    "dimensions": "20.0 x 34.0 x 26.0 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
   },
-  "interfaces": ["TTL half-duplex serial bus (daisy-chain)"],
-  "sources": [
-    { "label": "ROBOTIS e-Manual: XL330-M288", "url": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/" }
+  "interfaces": [
+    "TTL multidrop bus"
   ],
-  "provenance": "Verified 2026-07-07 against the ROBOTIS e-Manual performance table.",
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XL330-M288",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts.",
   "notes": "Runs from 1S lithium or USB-level power; pairs naturally with small MCU boards."
 }

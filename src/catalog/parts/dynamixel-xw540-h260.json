@@ -1,0 +1,29 @@
+{
+  "id": "dynamixel-xw540-h260",
+  "name": "Dynamixel XW540-H260",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "8.7 N.m (at 24 V, 2.4 A, 3.625 Nm/A)",
+    "no-load speed": "32 rev/min (at 24 V)",
+    "operating voltage": "24.0 V (Recommended : 24.0 V)",
+    "resolution": "4096 pulse/rev",
+    "backlash": "15 arcmin (0.25 deg)",
+    "gear ratio": "260.6 : 1",
+    "weight": "185 g",
+    "dimensions": "33.5 x 58.5 x 45.9 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "RS-485 multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XW540-H260",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xw540-h260/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}

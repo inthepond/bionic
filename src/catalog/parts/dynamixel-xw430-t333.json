@@ -1,0 +1,29 @@
+{
+  "id": "dynamixel-xw430-t333",
+  "name": "Dynamixel XW430-T333",
+  "manufacturer": "ROBOTIS",
+  "category": "actuation",
+  "kind": "smart-servo",
+  "summary": "ROBOTIS X-series smart bus servo with full position/velocity/current feedback; specs from the vendor e-Manual.",
+  "specs": {
+    "stall torque": "2.9 N.m (at 11.1 V, 1.2 A, 2.417 Nm/A); 3.1 N.m (at 12.0 V, 1.3 A, 2.385 Nm/A); 3.6 N.m (at 14.8 V, 1.5 A, 2.400 Nm/A)",
+    "no-load speed": "29 rev/min (at 11.1 V); 31 rev/min (at 12.0 V); 39 rev/min (at 14.8 V)",
+    "operating voltage": "10.0 ~ 14.8 V (Recommended : 12.0 V)",
+    "resolution": "4096 pulse/rev",
+    "backlash": "15 arcmin (0.25 deg)",
+    "gear ratio": "332.8 : 1",
+    "weight": "96 g",
+    "dimensions": "28.5 x 46.5 x 34.0 mm",
+    "feedback": "Position, Velocity, Current, Realtime tick, Trajectory, Temperature, Input Voltage, etc"
+  },
+  "interfaces": [
+    "RS-485 multidrop bus"
+  ],
+  "sources": [
+    {
+      "label": "ROBOTIS e-Manual: XW430-T333",
+      "url": "https://emanual.robotis.com/docs/en/dxl/x/xw430-t333/"
+    }
+  ],
+  "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts."
+}
