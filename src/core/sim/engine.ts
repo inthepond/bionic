@@ -56,6 +56,14 @@ export interface Frame {
   xmat: Float64Array;
 }
 
+/** One control tick's worth of telemetry, recorded by the worker. */
+export interface TickRecord {
+  t: number;
+  joints: Record<string, number>;
+  ctrl: number[];
+  sensors: Record<string, number | number[]>;
+}
+
 // mjtJoint values for 1-dof joints exposed in obs.joints
 const MJ_JNT_SLIDE = 2;
 const MJ_JNT_HINGE = 3;
@@ -214,16 +222,28 @@ export class SimEngine {
   }
 
   /** One lockstep control tick: sandbox callback, apply action, step physics. */
-  step(): void {
+  step(): TickRecord {
     if (this.disposed) throw new Error('engine disposed');
     const t = this.ticks * this.info.controlDt;
-    const actionJson = this.sandbox.tick(t, JSON.stringify(this.buildObs(t)));
+    const obs = this.buildObs(t);
+    const actionJson = this.sandbox.tick(t, JSON.stringify(obs));
     this.applyAction(actionJson);
     for (let k = 0; k < this.config.decimation; k++) {
       this.mj.mj_step(this.model, this.data);
     }
     this.ticks++;
     this.updateChecksum();
+
+    const joints: Record<string, number> = {};
+    for (const [name, jv] of Object.entries(obs.joints as Record<string, { pos: number }>)) {
+      joints[name] = jv.pos;
+    }
+    return {
+      t,
+      joints,
+      ctrl: Array.from(this.data.ctrl as Float64Array),
+      sensors: obs.sensors as Record<string, number | number[]>,
+    };
   }
 
   private buildObs(t: number): Record<string, unknown> {

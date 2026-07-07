@@ -1,0 +1,126 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { AGENT_TOOLS, executeTool, type ToolContext } from './tools';
+import { buildSystem } from './systemPrompt';
+
+export type ChatItem =
+  | { kind: 'user'; text: string }
+  | { kind: 'assistant'; text: string }
+  | { kind: 'tool'; tool: string; summary: string; status: 'running' | 'ok' | 'error'; detail?: string }
+  | { kind: 'system'; text: string };
+
+export interface AgentHost extends ToolContext {
+  emit: (item: ChatItem) => void;
+  updateLast: (patch: Partial<ChatItem>) => void;
+}
+
+const MAX_ITERATIONS = 24;
+
+// Conversation history lives for the session; checkpoint restores annotate it
+// rather than rewriting it.
+let conversation: Anthropic.MessageParam[] = [];
+let activeAbort: AbortController | null = null;
+
+export function abortAgentTurn(): void {
+  activeAbort?.abort();
+}
+
+export function resetConversation(): void {
+  conversation = [];
+}
+
+function toolSummary(name: string, input: Record<string, unknown>): string {
+  switch (name) {
+    case 'edit_file':
+      return String(input.path ?? '');
+    case 'edit_robot_model':
+      return typeof input.mjcf === 'string' ? 'rewrite robot.xml' : 'patch robot.xml';
+    case 'run_sim':
+      return `${Number(input.seconds) || 0}s`;
+    case 'read_telemetry':
+      return Array.isArray(input.signals) ? input.signals.join(', ') : 'summary';
+    default:
+      return '';
+  }
+}
+
+export async function runAgentTurn(userText: string, host: AgentHost): Promise<void> {
+  const { apiKey, model } = host.getState();
+  // BYOK, browser-direct: the SDK sets anthropic-dangerous-direct-browser-access.
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  activeAbort = new AbortController();
+
+  const turnStart = conversation.length;
+  conversation.push({ role: 'user', content: userText });
+
+  try {
+    for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+      const { files, info } = host.getState();
+      const response = await client.messages.create(
+        {
+          model,
+          max_tokens: 16000,
+          thinking: { type: 'adaptive' },
+          system: buildSystem(files, info),
+          tools: AGENT_TOOLS,
+          messages: conversation,
+        },
+        { signal: activeAbort.signal },
+      );
+
+      // Echo the full content (including thinking blocks) back into history.
+      conversation.push({ role: 'assistant', content: response.content });
+
+      for (const block of response.content) {
+        if (block.type === 'text' && block.text.trim()) {
+          host.emit({ kind: 'assistant', text: block.text });
+        }
+      }
+
+      if (response.stop_reason === 'refusal') {
+        host.emit({ kind: 'system', text: 'the model declined this request' });
+        return;
+      }
+
+      const toolUses = response.content.filter(
+        (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
+      );
+      if (response.stop_reason !== 'tool_use' || toolUses.length === 0) return;
+
+      // All results for one assistant turn go back in a single user message.
+      const results: Anthropic.ToolResultBlockParam[] = [];
+      for (const use of toolUses) {
+        const input = (use.input ?? {}) as Record<string, unknown>;
+        host.emit({ kind: 'tool', tool: use.name, summary: toolSummary(use.name, input), status: 'running' });
+        try {
+          const result = await executeTool(use.name, input, host);
+          host.updateLast({ status: 'ok', detail: result.slice(0, 400) } as Partial<ChatItem>);
+          results.push({ type: 'tool_result', tool_use_id: use.id, content: result });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          host.updateLast({ status: 'error', detail: message } as Partial<ChatItem>);
+          results.push({ type: 'tool_result', tool_use_id: use.id, content: message, is_error: true });
+        }
+      }
+      conversation.push({ role: 'user', content: results });
+    }
+    host.emit({ kind: 'system', text: `stopped after ${MAX_ITERATIONS} tool iterations` });
+  } catch (e) {
+    // Truncate the failed turn wholesale: a dangling tool_use without its
+    // tool_result would 400 the next request. File edits made this turn
+    // persist; the checkpoint from sendChat can roll them back.
+    conversation.length = turnStart;
+    if (e instanceof Anthropic.APIUserAbortError) {
+      host.emit({ kind: 'system', text: 'stopped' });
+    } else if (e instanceof Anthropic.AuthenticationError) {
+      host.emit({ kind: 'system', text: 'authentication failed — check your API key in settings' });
+    } else if (e instanceof Anthropic.RateLimitError) {
+      host.emit({ kind: 'system', text: 'rate limited — wait a moment and try again' });
+    } else if (e instanceof Anthropic.APIError) {
+      host.emit({ kind: 'system', text: `API error ${e.status ?? ''}: ${e.message}` });
+    } else {
+      host.emit({ kind: 'system', text: `error: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  } finally {
+    activeAbort = null;
+  }
+}

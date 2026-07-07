@@ -1,14 +1,43 @@
 import type { GeomMeta, SimConfig, SimInfo } from './engine';
 
+export interface TelemetryQuery {
+  /** Signal names: joint names, actuator names prefixed "ctrl:", or sensor names. */
+  signals?: string[];
+  start_t?: number;
+  end_t?: number;
+  max_points?: number;
+}
+
+export interface TelemetrySummary {
+  ticks: number;
+  duration: number;
+  joints: Record<string, { min: number; max: number; final: number }>;
+  ctrlFinal: Record<string, number>;
+  sensorsFinal: Record<string, number | number[]>;
+}
+
+export interface FastForwardResult {
+  completed: boolean;
+  ticksRun: number;
+  simTime: number;
+  checksum: string;
+  scriptError?: string;
+  summary: TelemetrySummary | null;
+}
+
 export type WorkerRequest =
   | { type: 'init'; config: SimConfig }
   | { type: 'start' }
   | { type: 'pause' }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'fastForward'; id: number; ticks: number }
+  | { type: 'getTelemetry'; id: number; query: TelemetryQuery }
+  | { type: 'validateModel'; id: number; xml: string };
 
 export type WorkerResponse =
   | { type: 'ready'; info: SimInfo; scene: GeomMeta[] }
   | { type: 'frame'; time: number; tick: number; checksum: string; xpos: Float64Array; xmat: Float64Array }
   | { type: 'status'; running: boolean }
   | { type: 'log'; level: 'log' | 'warn' | 'error'; text: string }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'rpcResult'; id: number; ok: boolean; data?: unknown; error?: string };

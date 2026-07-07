@@ -6,8 +6,10 @@ Cursor for robotic engineering: a browser IDE where people build robots with nat
 
 ## Status
 
-- July 2026: project renamed from `bionic-dash` to `bionic`. The old wearable-telemetry dashboard code was deleted (clean slate). Its Web Serial/BLE bridge patterns will be re-derived for the Phase 4 hardware backend.
-- Current phase: pre-implementation. Next: Phase 0/1 of the DESIGN.md roadmap (repo hygiene, then the deterministic sim loop on an SO-ARM-class arm).
+- July 2026: project renamed from `bionic-dash` to `bionic`; old dashboard code deleted (clean slate).
+- Phase 1 shipped: deterministic lockstep loop (MuJoCo WASM + QuickJS sandbox in one worker), four-panel IDE, OPFS project store, Node determinism harness with golden hash. Browser and Node verified bit-identical.
+- Phase 2 v0 shipped: the agent. BYOK browser-direct Anthropic (`@anthropic-ai/sdk` with `dangerouslyAllowBrowser`; key in localStorage), manual tool loop with the five DESIGN.md tools (`edit_file`, `edit_robot_model` validated by compiling in MuJoCo before commit, `run_sim` via worker fast-forward, `read_telemetry` over a 12k-tick ring buffer, `query_robot`), per-turn file checkpoints with undo, adaptive thinking, cacheable static system-prompt prefix. E2E-verified against a mocked API.
+- Next: streaming responses, richer checkpoint UI (restore any turn, snapshot sim state), replay-file format, Phase 3 component catalog.
 
 ## Platform decision: browser, no desktop shell
 
@@ -53,6 +55,8 @@ Single npm package for now; the `core/` vs `ui/` boundary is drawn so `core/` ca
 
 - **Verify, don't assert.** The `@mujoco/mujoco` WASM bindings, Pyodide 314.x, and several other dependencies postdate model training data. Read the installed package's `.d.ts` and README before writing code against an API. Do not write MuJoCo-WASM code from memory.
 - **Determinism is tested, not assumed.** Any change touching `core/sim` or `core/sandbox` must keep the harness checksums green. Never introduce wall-clock time, `Math.random`, unordered iteration, or thread scheduling into the sim path.
+- **Agent code follows the claude-api rules.** Manual tool loop with SDK types (`Anthropic.Tool`, `ToolUseBlock`, `ToolResultBlockParam`); all parallel tool results in ONE user message; a failed turn truncates back to `turnStart` (a dangling `tool_use` 400s the next request); adaptive thinking blocks echo back unchanged in history; typed error classes, most-specific first. Default model `claude-opus-4-8`.
+- **Browser E2E without spending tokens:** playwright-core + installed Chrome, `page.route('https://api.anthropic.com/**')` with scripted tool_use responses. This exercises the real executor, worker RPC, and OPFS.
 - **Ship narrow, real slices** (the Genesis lesson in DESIGN.md §2): a working deterministic loop on one robot class beats a broad promise. Phase 1 success criterion: a script drives the arm identically on every machine, and a replay URL reproduces it bit-for-bit.
 - Robot models and parts enter the catalog only with their per-directory LICENSE verified and preserved (Menagerie pattern). GPL-licensed models/parts are referenced, never vendored.
 - No emojis anywhere in this repo (code, docs, UI copy, commits).

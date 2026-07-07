@@ -3,12 +3,18 @@ import type { GeomMeta, SimInfo } from './core/sim/engine';
 import type { WorkerRequest, WorkerResponse } from './core/sim/protocol';
 import { openOpfsProject, type ProjectStore } from './core/fs/opfs';
 import { TEMPLATE_FILES, parseProjectConfig } from './core/project/template';
+import { runAgentTurn, abortAgentTurn, type ChatItem } from './core/agent/agent';
 
 export type SimStatus = 'idle' | 'loading' | 'running' | 'paused' | 'error';
 
 export interface LogEntry {
   level: 'log' | 'warn' | 'error' | 'system';
   text: string;
+}
+
+export interface Checkpoint {
+  label: string;
+  files: Record<string, string>;
 }
 
 /**
@@ -37,6 +43,12 @@ interface AppState {
   tick: number;
   checksum: string;
   logs: LogEntry[];
+  // agent
+  chat: ChatItem[];
+  agentBusy: boolean;
+  apiKey: string;
+  model: string;
+  checkpoints: Checkpoint[];
   boot(): Promise<void>;
   openFile(path: string): void;
   updateFile(path: string, content: string): void;
@@ -44,12 +56,22 @@ interface AppState {
   pause(): void;
   resume(): void;
   reset(): void;
+  setApiKey(key: string): void;
+  setModel(model: string): void;
+  sendChat(text: string): Promise<void>;
+  stopAgent(): void;
+  restoreCheckpoint(index: number): Promise<void>;
 }
 
 let projectStore: ProjectStore | null = null;
 let worker: Worker | null = null;
 let bootPromise: Promise<void> | null = null; // single-flight: StrictMode mounts effects twice
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+let rpcSeq = 1;
+const pendingRpcs = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+let pendingInit: { resolve: (info: SimInfo) => void; reject: (e: Error) => void } | null = null;
+let autoStartOnReady = true;
 
 function sendToWorker(msg: WorkerRequest): void {
   worker?.postMessage(msg);
@@ -64,7 +86,9 @@ export const useAppStore = create<AppState>((set, get) => {
       switch (msg.type) {
         case 'ready':
           set({ info: msg.info, scene: msg.scene, simStatus: 'paused', simError: null });
-          sendToWorker({ type: 'start' });
+          pendingInit?.resolve(msg.info);
+          pendingInit = null;
+          if (autoStartOnReady) sendToWorker({ type: 'start' });
           break;
         case 'frame':
           frameRef.version++;
@@ -85,16 +109,64 @@ export const useAppStore = create<AppState>((set, get) => {
         case 'log':
           set((s) => ({ logs: [...s.logs.slice(-199), { level: msg.level, text: msg.text }] }));
           break;
-        case 'error':
+        case 'error': {
+          const err = new Error(msg.message);
+          pendingInit?.reject(err);
+          pendingInit = null;
           set((s) => ({
             simStatus: 'error',
             simError: msg.message,
             logs: [...s.logs.slice(-199), { level: 'error', text: msg.message }],
           }));
           break;
+        }
+        case 'rpcResult': {
+          const pending = pendingRpcs.get(msg.id);
+          if (pending) {
+            pendingRpcs.delete(msg.id);
+            if (msg.ok) pending.resolve(msg.data);
+            else pending.reject(new Error(msg.error ?? 'worker rpc failed'));
+          }
+          break;
+        }
       }
     };
     return worker;
+  }
+
+  function initSim(autoStart: boolean): Promise<SimInfo> {
+    const { files } = get();
+    const config = parseProjectConfig(files['project.json']);
+    set({ simStatus: 'loading', simError: null });
+    ensureWorker();
+    autoStartOnReady = autoStart;
+    pendingInit?.reject(new Error('superseded by a newer sim init'));
+    return new Promise<SimInfo>((resolve, reject) => {
+      pendingInit = { resolve, reject };
+      sendToWorker({
+        type: 'init',
+        config: {
+          modelXml: files['robot.xml'] ?? '',
+          script: files['main.control.js'] ?? '',
+          seed: config.seed,
+          decimation: config.decimation,
+        },
+      });
+    });
+  }
+
+  function rpc<T>(msg: Omit<Extract<WorkerRequest, { id: number }>, 'id'>): Promise<T> {
+    ensureWorker();
+    const id = rpcSeq++;
+    return new Promise<T>((resolve, reject) => {
+      pendingRpcs.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      sendToWorker({ ...msg, id } as WorkerRequest);
+    });
+  }
+
+  async function persistFile(path: string, content: string): Promise<void> {
+    set((s) => ({ files: { ...s.files, [path]: content } }));
+    await projectStore?.write(path, content);
   }
 
   return {
@@ -111,6 +183,11 @@ export const useAppStore = create<AppState>((set, get) => {
     tick: 0,
     checksum: '',
     logs: [],
+    chat: [],
+    agentBusy: false,
+    apiKey: localStorage.getItem('bionic.apiKey') ?? '',
+    model: localStorage.getItem('bionic.model') ?? 'claude-opus-4-8',
+    checkpoints: [],
 
     async boot() {
       if (!bootPromise) {
@@ -152,25 +229,15 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     run() {
-      const { files } = get();
-      const config = parseProjectConfig(files['project.json']);
-      set({
-        simStatus: 'loading',
-        simError: null,
+      const config = parseProjectConfig(get().files['project.json']);
+      set((s) => ({
         logs: [
-          ...get().logs.slice(-199),
+          ...s.logs.slice(-199),
           { level: 'system', text: `run: seed=${config.seed} decimation=${config.decimation}` },
         ],
-      });
-      ensureWorker();
-      sendToWorker({
-        type: 'init',
-        config: {
-          modelXml: files['robot.xml'] ?? '',
-          script: files['main.control.js'] ?? '',
-          seed: config.seed,
-          decimation: config.decimation,
-        },
+      }));
+      void initSim(true).catch(() => {
+        /* surfaced via simError */
       });
     },
 
@@ -185,7 +252,69 @@ export const useAppStore = create<AppState>((set, get) => {
 
     reset() {
       set({ simError: null, simStatus: 'loading' });
+      autoStartOnReady = true;
       sendToWorker({ type: 'reset' });
+    },
+
+    setApiKey(key) {
+      localStorage.setItem('bionic.apiKey', key);
+      set({ apiKey: key });
+    },
+
+    setModel(model) {
+      localStorage.setItem('bionic.model', model);
+      set({ model });
+    },
+
+    async sendChat(text) {
+      const { agentBusy, apiKey } = get();
+      if (agentBusy || !text.trim() || !apiKey) return;
+
+      // Checkpoint before the agent may mutate anything: files snapshot.
+      set((s) => ({
+        checkpoints: [...s.checkpoints.slice(-19), { label: text.slice(0, 48), files: { ...s.files } }],
+        chat: [...s.chat, { kind: 'user', text }],
+        agentBusy: true,
+      }));
+
+      try {
+        await runAgentTurn(text, {
+          getState: () => {
+            const s = get();
+            return { files: s.files, info: s.info, apiKey: s.apiKey, model: s.model };
+          },
+          emit: (item) => set((s) => ({ chat: [...s.chat, item] })),
+          updateLast: (patch) =>
+            set((s) => {
+              const chat = [...s.chat];
+              const last = chat[chat.length - 1];
+              if (last) chat[chat.length - 1] = { ...last, ...patch } as ChatItem;
+              return { chat };
+            }),
+          writeFile: persistFile,
+          initSim,
+          rpc,
+        });
+      } finally {
+        set({ agentBusy: false });
+      }
+    },
+
+    stopAgent() {
+      abortAgentTurn();
+    },
+
+    async restoreCheckpoint(index) {
+      const cp = get().checkpoints[index];
+      if (!cp) return;
+      for (const [path, content] of Object.entries(cp.files)) {
+        await persistFile(path, content);
+      }
+      set((s) => ({
+        checkpoints: s.checkpoints.slice(0, index),
+        chat: [...s.chat, { kind: 'system', text: `restored checkpoint: "${cp.label}"` }],
+      }));
+      get().run();
     },
   };
 });

@@ -4,7 +4,7 @@
 
 The differentiator is determinism: same script + same seed = a bit-identical run on every machine. A run is reproducible from a URL-sized artifact, and CI can verify simulation behavior with a hash.
 
-Status: **Phase 1 — the deterministic loop.** MuJoCo (official WASM build) and a sandboxed control script advance in lockstep in a Web Worker; the viewport, file tree, and component tree are live views of the project files. The agent (Phase 2) and the parts catalog (Phase 3) come next. See [DESIGN.md](DESIGN.md) for the full architecture and roadmap.
+Status: **Phase 2 — the agent is live.** MuJoCo (official WASM build) and a sandboxed control script advance in lockstep in a Web Worker; the viewport, file tree, and component tree are live views of the project files. The chat panel is a real engineering agent: bring your own Anthropic API key (stored in your browser, requests go browser-direct to the API) and it edits the control script, patches the robot model (validated by the MuJoCo compiler before committing), runs deterministic simulations, and reads telemetry to verify its work — with a one-click undo checkpoint per turn. The parts catalog (Phase 3) and hardware bridge (Phase 4) come next. See [DESIGN.md](DESIGN.md) for the full architecture and roadmap.
 
 ## Quickstart
 

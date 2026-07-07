@@ -1,15 +1,29 @@
-import { SimEngine, type SimConfig } from './engine';
-import type { WorkerRequest, WorkerResponse } from './protocol';
+import { SimEngine, loadEngineModule, type SimConfig, type TickRecord } from './engine';
+import type {
+  FastForwardResult,
+  TelemetryQuery,
+  TelemetrySummary,
+  WorkerRequest,
+  WorkerResponse,
+} from './protocol';
+
+const TELEMETRY_CAP = 12000; // 4 simulated minutes at 50 Hz
 
 let engine: SimEngine | null = null;
 let lastConfig: SimConfig | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
+let telemetry: TickRecord[] = [];
 
 function post(msg: WorkerResponse, transfer?: Transferable[]): void {
   (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage(
     msg,
     transfer ?? [],
   );
+}
+
+function record(tick: TickRecord): void {
+  telemetry.push(tick);
+  if (telemetry.length > TELEMETRY_CAP) telemetry.splice(0, telemetry.length - TELEMETRY_CAP);
 }
 
 function postFrame(): void {
@@ -35,7 +49,7 @@ function start(): void {
   // tick-count based, so slow machines lag real time but stay deterministic.
   timer = setInterval(() => {
     try {
-      engine!.step();
+      record(engine!.step());
       postFrame();
     } catch (e) {
       pause();
@@ -49,9 +63,107 @@ async function init(config: SimConfig): Promise<void> {
   pause();
   engine?.dispose();
   engine = null;
+  telemetry = [];
   engine = await SimEngine.create(config, (level, text) => post({ type: 'log', level, text }));
   post({ type: 'ready', info: engine.info, scene: engine.sceneMeta() });
   postFrame();
+}
+
+function summarize(): TelemetrySummary | null {
+  if (telemetry.length === 0 || !engine) return null;
+  const joints: TelemetrySummary['joints'] = {};
+  for (const name of Object.keys(telemetry[0].joints)) {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const rec of telemetry) {
+      const v = rec.joints[name];
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    joints[name] = { min, max, final: telemetry[telemetry.length - 1].joints[name] };
+  }
+  const last = telemetry[telemetry.length - 1];
+  const ctrlFinal: Record<string, number> = {};
+  engine.info.actuators.forEach((a, i) => {
+    ctrlFinal[a.name] = last.ctrl[i];
+  });
+  return {
+    ticks: telemetry.length,
+    duration: last.t + engine.info.controlDt - telemetry[0].t,
+    joints,
+    ctrlFinal,
+    sensorsFinal: last.sensors,
+  };
+}
+
+function fastForward(ticks: number): FastForwardResult {
+  if (!engine) throw new Error('no simulation loaded');
+  pause();
+  let scriptError: string | undefined;
+  let ran = 0;
+  for (; ran < ticks; ran++) {
+    try {
+      record(engine.step());
+    } catch (e) {
+      scriptError = e instanceof Error ? e.message : String(e);
+      break;
+    }
+    // Stream a thinned frame stream so the viewport shows the fast run.
+    if (ran % 10 === 0) postFrame();
+  }
+  postFrame();
+  return {
+    completed: scriptError === undefined,
+    ticksRun: ran,
+    simTime: engine.time,
+    checksum: engine.checksum(),
+    scriptError,
+    summary: summarize(),
+  };
+}
+
+function queryTelemetry(query: TelemetryQuery): { summary: TelemetrySummary | null; series?: Record<string, [number, number][]> } {
+  const summary = summarize();
+  if (!query.signals || query.signals.length === 0 || !engine) return { summary };
+
+  const start = query.start_t ?? -Infinity;
+  const end = query.end_t ?? Infinity;
+  const maxPoints = Math.min(Math.max(query.max_points ?? 50, 2), 500);
+  const window = telemetry.filter((r) => r.t >= start && r.t <= end);
+  const stride = Math.max(1, Math.floor(window.length / maxPoints));
+
+  const series: Record<string, [number, number][]> = {};
+  for (const signal of query.signals.slice(0, 12)) {
+    const points: [number, number][] = [];
+    for (let i = 0; i < window.length; i += stride) {
+      const rec = window[i];
+      let v: number | undefined;
+      if (signal.startsWith('ctrl:')) {
+        const idx = engine.info.actuators.findIndex((a) => a.name === signal.slice(5));
+        if (idx >= 0) v = rec.ctrl[idx];
+      } else if (signal in rec.joints) {
+        v = rec.joints[signal];
+      } else if (signal in rec.sensors) {
+        const s = rec.sensors[signal];
+        v = typeof s === 'number' ? s : s[0];
+      }
+      if (v !== undefined) points.push([Number(rec.t.toFixed(4)), Number(v.toFixed(6))]);
+    }
+    series[signal] = points;
+  }
+  return { summary, series };
+}
+
+async function validateModel(xml: string): Promise<{ valid: boolean; error?: string; counts?: Record<string, number> }> {
+  const mj = await loadEngineModule();
+  try {
+    const model = mj.MjModel.from_xml_string(xml);
+    const counts = { bodies: model.nbody, joints: model.njnt, geoms: model.ngeom, actuators: model.nu, sensors: model.nsensor };
+    model.delete();
+    return { valid: true, counts };
+  } catch (e) {
+    return { valid: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
@@ -71,6 +183,19 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       case 'reset':
         // Deterministic reset: rebuild engine and sandbox from the same config.
         if (lastConfig) await init(lastConfig);
+        break;
+      case 'fastForward':
+        try {
+          post({ type: 'rpcResult', id: msg.id, ok: true, data: fastForward(msg.ticks) });
+        } catch (e) {
+          post({ type: 'rpcResult', id: msg.id, ok: false, error: e instanceof Error ? e.message : String(e) });
+        }
+        break;
+      case 'getTelemetry':
+        post({ type: 'rpcResult', id: msg.id, ok: true, data: queryTelemetry(msg.query) });
+        break;
+      case 'validateModel':
+        post({ type: 'rpcResult', id: msg.id, ok: true, data: await validateModel(msg.xml) });
         break;
     }
   } catch (e) {
