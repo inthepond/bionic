@@ -1,8 +1,32 @@
-import { defineConfig } from 'vite';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/**
+ * Pyodide loads its own runtime files at runtime (never bundled); copy them
+ * out of the pinned npm package into public/pyodide so both the dev server
+ * and the static build serve them from /pyodide/.
+ */
+function pyodideAssets(): Plugin {
+  return {
+    name: 'bionic-pyodide-assets',
+    buildStart() {
+      mkdirSync('public/pyodide', { recursive: true });
+      for (const f of [
+        'pyodide.mjs',
+        'pyodide.asm.mjs',
+        'pyodide.asm.wasm',
+        'python_stdlib.zip',
+        'pyodide-lock.json',
+      ]) {
+        copyFileSync(`node_modules/pyodide/${f}`, `public/pyodide/${f}`);
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pyodideAssets()],
   // Vendored robot meshes (Menagerie pattern) ship as static assets.
   assetsInclude: ['**/*.stl'],
   // Emscripten packages resolve their .wasm via `new URL(..., import.meta.url)`;

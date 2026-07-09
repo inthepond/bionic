@@ -24,11 +24,12 @@ const update = process.argv.includes('--update');
 const file = (path: string) => TEMPLATE_FILES.find((f) => f.path === path)?.content ?? '';
 const project = parseProjectConfig(file('project.json'));
 
-async function runOnce(label: string): Promise<string> {
+async function runOnce(label: string, script: string, scriptLanguage: 'js' | 'py'): Promise<string> {
   const engine = await SimEngine.create(
     {
       modelXml: file('robot.xml'),
-      script: file('main.control.js'),
+      script,
+      scriptLanguage,
       seed: project.seed,
       decimation: project.decimation,
     },
@@ -41,24 +42,34 @@ async function runOnce(label: string): Promise<string> {
   return digest;
 }
 
-const a = await runOnce('run A');
-const b = await runOnce('run B');
-
-if (a !== b) {
-  console.error('FAIL: two identical runs diverged in the same process — determinism is broken');
-  process.exit(1);
+async function runTier(tier: 'js' | 'py'): Promise<string> {
+  const script = tier === 'js' ? file('main.control.js') : file('main.control.py');
+  const a = await runOnce(`${tier} run A`, script, tier);
+  const b = await runOnce(`${tier} run B`, script, tier);
+  if (a !== b) {
+    console.error(`FAIL: two identical ${tier} runs diverged in the same process — determinism is broken`);
+    process.exit(1);
+  }
+  return a;
 }
+
+const js = await runTier('js');
+const py = await runTier('py');
 
 if (update) {
   writeFileSync(
     goldenPath,
-    JSON.stringify({ ticks: TICKS, seed: project.seed, decimation: project.decimation, checksum: a }, null, 2) + '\n',
+    JSON.stringify(
+      { ticks: TICKS, seed: project.seed, decimation: project.decimation, checksum: js, pyChecksum: py },
+      null,
+      2,
+    ) + '\n',
   );
-  console.log(`golden updated: ${a}`);
+  console.log(`golden updated: js=${js} py=${py}`);
   process.exit(0);
 }
 
-let golden: { ticks: number; seed: number; checksum: string };
+let golden: { ticks: number; seed: number; checksum: string; pyChecksum?: string };
 try {
   golden = JSON.parse(readFileSync(goldenPath, 'utf8'));
 } catch {
@@ -71,9 +82,14 @@ if (golden.ticks !== TICKS || golden.seed !== project.seed) {
   process.exit(1);
 }
 
-if (a !== golden.checksum) {
-  console.error(`FAIL: state hash ${a} does not match golden ${golden.checksum}`);
+if (js !== golden.checksum) {
+  console.error(`FAIL: js state hash ${js} does not match golden ${golden.checksum}`);
   console.error('If a determinism-relevant change was intentional (engine bump, model edit), re-run with --update.');
+  process.exit(1);
+}
+
+if (golden.pyChecksum && py !== golden.pyChecksum) {
+  console.error(`FAIL: py state hash ${py} does not match golden ${golden.pyChecksum}`);
   process.exit(1);
 }
 

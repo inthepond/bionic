@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { SimEngine } from '../src/core/sim/engine';
 import { parseReplay } from '../src/core/replay/replay';
-import { parseProjectConfig } from '../src/core/project/template';
+import { parseProjectConfig, scriptLanguageFor } from '../src/core/project/template';
 
 const path = process.argv[2];
 if (!path) {
@@ -38,7 +38,8 @@ for (const [path, b64] of Object.entries(artifact.assets ?? {})) {
 const engine = await SimEngine.create(
   {
     modelXml: artifact.files['robot.xml'],
-    script: artifact.files['main.control.js'] ?? '',
+    script: artifact.files[config.script] ?? '',
+    scriptLanguage: scriptLanguageFor(config.script),
     seed: config.seed,
     decimation: config.decimation,
     assets,

@@ -2,5 +2,6 @@
   "ticks": 500,
   "seed": 42,
   "decimation": 10,
-  "checksum": "04dd6b69523615ca"
+  "checksum": "04dd6b69523615ca",
+  "pyChecksum": "04dd6b69523615ca"
 }

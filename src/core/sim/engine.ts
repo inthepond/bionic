@@ -7,10 +7,19 @@ import { Fnv1a64 } from './checksum';
 export interface SimConfig {
   modelXml: string;
   script: string;
+  /** Script tier: QuickJS ('js', default) or Pyodide ('py'). */
+  scriptLanguage?: 'js' | 'py';
   seed: number;
   decimation: number;
   /** Binary assets (meshes) the MJCF references, keyed by the path it uses. */
   assets?: Record<string, Uint8Array>;
+}
+
+/** What the lockstep loop needs from a script sandbox, whatever the tier. */
+export interface ControlRuntime {
+  setGlobalJson(name: string, json: string): void;
+  tick(t: number, obsJson: string): string;
+  dispose(): void;
 }
 
 export interface GeomMeta {
@@ -120,7 +129,7 @@ export class SimEngine {
     private readonly mj: MainModule,
     private readonly model: MjModel,
     private readonly data: MjData,
-    private readonly sandbox: ControlSandbox,
+    private readonly sandbox: ControlRuntime,
     private readonly config: SimConfig,
   ) {
     this.info = this.buildInfo();
@@ -140,11 +149,16 @@ export class SimEngine {
     }
 
     let data: MjData | null = null;
-    let sandbox: ControlSandbox | null = null;
+    let sandbox: ControlRuntime | null = null;
     try {
       data = new mj.MjData(model);
       mj.mj_forward(model, data);
-      sandbox = await ControlSandbox.create(config.script, config.seed, onLog);
+      if (config.scriptLanguage === 'py') {
+        const { PyControlSandbox } = await import('../sandbox/pySandbox');
+        sandbox = await PyControlSandbox.create(config.script, config.seed, onLog);
+      } else {
+        sandbox = await ControlSandbox.create(config.script, config.seed, onLog);
+      }
       return new SimEngine(mj, model, data, sandbox, config);
     } catch (e) {
       sandbox?.dispose();

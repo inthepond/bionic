@@ -3,7 +3,7 @@ import type { GeomMeta, SimInfo } from './core/sim/engine';
 import type { WorkerRequest, WorkerResponse } from './core/sim/protocol';
 import { openOpfsProject, isBinaryPath, type ProjectStore } from './core/fs/opfs';
 import { robotById } from './core/project/robots';
-import { TEMPLATE_FILES, parseProjectConfig } from './core/project/template';
+import { TEMPLATE_FILES, parseProjectConfig, scriptLanguageFor } from './core/project/template';
 import { MANIFEST_PATH, parseManifest, serializeManifest, withAssignment } from './core/project/manifest';
 import { runAgentTurn, abortAgentTurn, type ChatItem } from './core/agent/agent';
 import { buildReplay, REPLAY_CHECKSUM_EVERY, type ReplayArtifact } from './core/replay/replay';
@@ -166,7 +166,8 @@ export const useAppStore = create<AppState>((set, get) => {
         type: 'init',
         config: {
           modelXml: files['robot.xml'] ?? '',
-          script: files['main.control.js'] ?? '',
+          script: files[config.script] ?? '',
+          scriptLanguage: scriptLanguageFor(config.script),
           seed: config.seed,
           decimation: config.decimation,
           assets: projectAssets,

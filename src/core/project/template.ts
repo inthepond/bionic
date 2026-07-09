@@ -76,6 +76,22 @@ function control(t, obs) {
 }
 `;
 
+const CONTROL_PY = `# bionic control script (Python tier)
+#
+# Same contract as main.control.js: control(t, obs) at 50 Hz of simulated
+# time, deterministic (random is seeded, time.time() is sim time).
+# To use it, set "script": "main.control.py" in project.json and Run.
+
+import math
+
+def control(t, obs):
+    return {
+        'shoulder_pan': 0.6 * math.sin(2 * math.pi * 0.2 * t),
+        'shoulder_lift': 0.55 + 0.35 * math.sin(2 * math.pi * 0.35 * t),
+        'elbow': -0.9 + 0.45 * math.sin(2 * math.pi * 0.5 * t + 1.0),
+    }
+`;
+
 const PROJECT_JSON = `{
   "name": "my-robot",
   "seed": 42,
@@ -100,6 +116,7 @@ const MANIFEST_JSON = `{
 export const TEMPLATE_FILES: ProjectFile[] = [
   { path: 'robot.xml', content: ROBOT_XML },
   { path: 'main.control.js', content: CONTROL_JS },
+  { path: 'main.control.py', content: CONTROL_PY },
   { path: 'project.json', content: PROJECT_JSON },
   { path: 'robot.manifest.json', content: MANIFEST_JSON },
 ];
@@ -108,10 +125,16 @@ export interface ProjectConfig {
   name: string;
   seed: number;
   decimation: number;
+  /** Control script file; .py selects the Pyodide tier. */
+  script: string;
+}
+
+export function scriptLanguageFor(script: string): 'js' | 'py' {
+  return script.endsWith('.py') ? 'py' : 'js';
 }
 
 export function parseProjectConfig(json: string | undefined): ProjectConfig {
-  const fallback: ProjectConfig = { name: 'my-robot', seed: 42, decimation: 10 };
+  const fallback: ProjectConfig = { name: 'my-robot', seed: 42, decimation: 10, script: 'main.control.js' };
   if (!json) return fallback;
   try {
     const raw = JSON.parse(json) as Partial<ProjectConfig>;
@@ -122,6 +145,7 @@ export function parseProjectConfig(json: string | undefined): ProjectConfig {
         Number.isFinite(raw.decimation) && Number(raw.decimation) >= 1
           ? Math.floor(Number(raw.decimation))
           : fallback.decimation,
+      script: typeof raw.script === 'string' && raw.script ? raw.script : fallback.script,
     };
   } catch {
     return fallback;
