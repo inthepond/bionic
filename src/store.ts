@@ -16,6 +16,10 @@ export interface LogEntry {
 export interface Checkpoint {
   label: string;
   files: Record<string, string>;
+  /** Sim moment at snapshot time; restore fast-forwards back to this tick. */
+  tick: number;
+  /** State hash at `tick`; restore verifies the rebuilt sim reproduces it. */
+  checksum: string;
 }
 
 /**
@@ -26,9 +30,10 @@ export const frameRef: {
   version: number;
   time: number;
   tick: number;
+  checksum: string;
   xpos: Float64Array | null;
   xmat: Float64Array | null;
-} = { version: 0, time: 0, tick: 0, xpos: null, xmat: null };
+} = { version: 0, time: 0, tick: 0, checksum: '', xpos: null, xmat: null };
 
 interface AppState {
   booted: boolean;
@@ -96,6 +101,7 @@ export const useAppStore = create<AppState>((set, get) => {
           frameRef.version++;
           frameRef.time = msg.time;
           frameRef.tick = msg.tick;
+          frameRef.checksum = msg.checksum;
           frameRef.xpos = msg.xpos;
           frameRef.xmat = msg.xmat;
           // Throttle React updates to ~5 Hz; the viewport reads frameRef at 60.
@@ -157,7 +163,14 @@ export const useAppStore = create<AppState>((set, get) => {
     });
   }
 
-  function rpc<T>(msg: Omit<Extract<WorkerRequest, { id: number }>, 'id'>): Promise<T> {
+  // Omit does not distribute over unions; spell the distributive form out.
+  type RpcRequest = Extract<WorkerRequest, { id: number }> extends infer U
+    ? U extends { id: number }
+      ? Omit<U, 'id'>
+      : never
+    : never;
+
+  function rpc<T>(msg: RpcRequest): Promise<T> {
     ensureWorker();
     const id = rpcSeq++;
     return new Promise<T>((resolve, reject) => {
@@ -278,9 +291,13 @@ export const useAppStore = create<AppState>((set, get) => {
       const { agentBusy, apiKey } = get();
       if (agentBusy || !text.trim() || !apiKey) return;
 
-      // Checkpoint before the agent may mutate anything: files snapshot.
+      // Checkpoint before the agent may mutate anything: files snapshot plus
+      // the sim moment (tick + state hash) so restore can reproduce it.
       set((s) => ({
-        checkpoints: [...s.checkpoints.slice(-19), { label: text.slice(0, 48), files: { ...s.files } }],
+        checkpoints: [
+          ...s.checkpoints.slice(-19),
+          { label: text.slice(0, 48), files: { ...s.files }, tick: frameRef.tick, checksum: frameRef.checksum },
+        ],
         chat: [...s.chat, { kind: 'user', text }],
         agentBusy: true,
       }));
@@ -322,7 +339,33 @@ export const useAppStore = create<AppState>((set, get) => {
         checkpoints: s.checkpoints.slice(0, index),
         chat: [...s.chat, { kind: 'system', text: `restored checkpoint: "${cp.label}"` }],
       }));
-      get().run();
+
+      // Determinism makes the sim snapshot cheap: rebuild from the restored
+      // files and fast-forward to the checkpoint's tick, then verify the
+      // state hash reproduces the one recorded at snapshot time.
+      try {
+        await initSim(false);
+        if (cp.tick > 0) {
+          const result = await rpc<{ checksum: string; simTime: number }>({
+            type: 'fastForward',
+            ticks: cp.tick,
+          });
+          const verified = cp.checksum !== '' && result.checksum === cp.checksum;
+          set((s) => ({
+            chat: [
+              ...s.chat,
+              {
+                kind: 'system',
+                text: verified
+                  ? `sim state restored to t=${result.simTime.toFixed(2)}s (checksum verified)`
+                  : `sim state rebuilt to t=${result.simTime.toFixed(2)}s (checksum ${result.checksum} != recorded ${cp.checksum || 'n/a'})`,
+              },
+            ],
+          }));
+        }
+      } catch {
+        // surfaced via simError
+      }
     },
   };
 });

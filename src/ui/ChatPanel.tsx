@@ -116,14 +116,26 @@ export function ChatPanel() {
 
           {checkpoints.length > 0 && (
             <div className="chat-checkpoints">
-              <button
-                className="link-btn"
-                disabled={busy}
-                onClick={() => void restoreCheckpoint(checkpoints.length - 1)}
-                title="Restore all project files to the snapshot taken before the last message"
-              >
-                undo last turn ({checkpoints[checkpoints.length - 1].label})
-              </button>
+              <details>
+                <summary>checkpoints ({checkpoints.length})</summary>
+                <ul className="checkpoint-list">
+                  {checkpoints.map((cp, i) => (
+                    <li key={i}>
+                      <button
+                        className="link-btn"
+                        disabled={busy}
+                        onClick={() => void restoreCheckpoint(i)}
+                        title={`Restore files and sim state (tick ${cp.tick}) to before this turn`}
+                      >
+                        restore
+                      </button>
+                      <span className="checkpoint-label">
+                        {i === checkpoints.length - 1 ? `${cp.label} (last turn)` : cp.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </div>
           )}
 
