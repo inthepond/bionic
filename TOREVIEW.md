@@ -1,0 +1,57 @@
+# TOREVIEW
+
+Assumptions, interpretation calls, and open questions from the autonomous
+build run of 2026-07-09 (phases 2.1 and 4 through 8, commits `a55311a` ..
+`22358be`). Review and delete/resolve items as you go.
+
+## Assumptions and interpretation calls
+
+1. **Committing.** CLAUDE.md says commit only when asked. "Keep building,
+   you don't need to stop" (in reply to a commit-or-continue question) was
+   read as approval for one commit per phase. Nothing was pushed. Say the
+   word to squash or rework the seven commits.
+2. **"Last phase" scope.** The CLAUDE.md "Next" list was treated as the
+   roadmap. Deliberately deferred (now listed as "Next" in CLAUDE.md):
+   replay import/viewing in the browser (export + Node verify shipped),
+   per-tick CPU budget and `js`-bridge lockdown for the Python sandbox,
+   Python syntax highlighting in the editor, `qacc_warmstart` in the state
+   checksum, URDF import.
+3. **Checkpoint sim snapshots** are tick + state hash, re-derived on
+   restore by deterministic fast-forward — not raw state dumps. Cheaper and
+   self-verifying, but restore cost grows with tick count (fine at 50 Hz
+   for minutes-long runs).
+4. **Replay artifacts embed mesh assets as base64** so the Node verifier is
+   self-contained; SO-ARM100 replays are ~4 MB. The artifact's `engine`
+   field is informational only — verification depends on files, seed,
+   decimation, tick count, and the recorded hashes.
+5. **Menagerie robot choice: SO-ARM100** (`trs_so_arm100`), because it
+   pairs with the Feetech STS3215 already in the parts catalog. Upstream
+   files are vendored pristine; only `bionic.robot.xml` is derived (adds
+   the determinism options and a floor), recorded in SOURCE.json with the
+   pinned commit.
+6. **Binary assets** live in OPFS under `assets/`, are excluded from
+   checkpoints and the agent's context, and are treated as immutable per
+   robot load. The agent cannot edit them (`edit_file` rejects paths
+   containing `/`).
+7. **Python-tier sandboxing is weaker than the JS tier for now:** no
+   per-tick interrupt budget, and Pyodide's `js` bridge module is
+   importable by user scripts. Documented in `src/core/sandbox/pySandbox.ts`
+   and CLAUDE.md; acceptable for v0 since scripts are the user's own code.
+8. **Dependency changes.** `package-lock.json` drifted on `npm install`
+   (transitive `@emnapi/*` build tooling only; engine pins untouched,
+   golden hashes unchanged). `pyodide` was added `--save-exact` at 314.0.2
+   per the determinism contract.
+
+## Open questions
+
+- **E2E scripts:** the browser E2Es written during the run (streaming,
+  checkpoint restore, replay export/verify, Menagerie load, Python tier)
+  live only in the session scratchpad. Check them in under `harness/e2e/`
+  with an `npm run e2e` script? They are the de-facto regression suite.
+- **Replay sharing:** next step would be loading `.replay.json` (or a URL
+  fragment) back into the IDE. Prioritize that over URDF import / more
+  Menagerie robots?
+- **Checkpoint UI:** the dedicated one-click "undo last turn" button was
+  folded into the collapsible checkpoint list (the last entry is labeled
+  "(last turn)"). If the dedicated button was preferred, it is a two-line
+  revert in `src/ui/ChatPanel.tsx`.
