@@ -30,12 +30,18 @@ console.log(
     `${artifact.run.checkpoints.length} checkpoints, recorded state ${artifact.run.checksum}`,
 );
 
+const assets: Record<string, Uint8Array> = {};
+for (const [path, b64] of Object.entries(artifact.assets ?? {})) {
+  assets[path] = new Uint8Array(Buffer.from(b64, 'base64'));
+}
+
 const engine = await SimEngine.create(
   {
     modelXml: artifact.files['robot.xml'],
     script: artifact.files['main.control.js'] ?? '',
     seed: config.seed,
     decimation: config.decimation,
+    assets,
   },
   (level, text) => console.log(`[script:${level}] ${text}`),
 );

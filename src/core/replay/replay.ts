@@ -22,6 +22,8 @@ export interface ReplayArtifact {
   project: { name: string; seed: number; decimation: number };
   /** Every file the run depends on (robot model, control script, config). */
   files: Record<string, string>;
+  /** Binary mesh assets the model references, base64-encoded (optional). */
+  assets?: Record<string, string>;
   run: {
     ticks: number;
     controlDt: number;
@@ -38,6 +40,7 @@ export const REPLAY_CHECKSUM_EVERY = 100;
 
 export function buildReplay(input: {
   files: Record<string, string>;
+  assets?: Record<string, string>;
   name: string;
   seed: number;
   decimation: number;
@@ -60,6 +63,7 @@ export function buildReplay(input: {
     engine: input.engine,
     project: { name: input.name, seed: input.seed, decimation: input.decimation },
     files,
+    ...(input.assets && Object.keys(input.assets).length > 0 ? { assets: input.assets } : {}),
     run: {
       ticks: input.ticks,
       controlDt: input.controlDt,

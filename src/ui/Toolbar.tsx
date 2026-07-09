@@ -1,4 +1,5 @@
 import { useAppStore } from '../store';
+import { ROBOT_LIBRARY } from '../core/project/robots';
 
 export function Toolbar() {
   const status = useAppStore((s) => s.simStatus);
@@ -11,6 +12,8 @@ export function Toolbar() {
   const resume = useAppStore((s) => s.resume);
   const reset = useAppStore((s) => s.reset);
   const exportReplay = useAppStore((s) => s.exportReplay);
+  const loadRobot = useAppStore((s) => s.loadRobot);
+  const busy = useAppStore((s) => s.agentBusy);
 
   return (
     <header className="toolbar">
@@ -43,6 +46,22 @@ export function Toolbar() {
         >
           Export replay
         </button>
+        <select
+          className="btn robot-select"
+          value=""
+          disabled={busy || status === 'loading'}
+          onChange={(e) => {
+            if (e.target.value) void loadRobot(e.target.value);
+          }}
+          title="Load a robot from the built-in library (license-verified; replaces robot.xml, the control script, and part assignments — undoable from checkpoints)"
+        >
+          <option value="">Load robot…</option>
+          {ROBOT_LIBRARY.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="telemetry">

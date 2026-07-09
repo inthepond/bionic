@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import type { GeomMeta, SimInfo } from './core/sim/engine';
 import type { WorkerRequest, WorkerResponse } from './core/sim/protocol';
-import { openOpfsProject, type ProjectStore } from './core/fs/opfs';
+import { openOpfsProject, isBinaryPath, type ProjectStore } from './core/fs/opfs';
+import { robotById } from './core/project/robots';
 import { TEMPLATE_FILES, parseProjectConfig } from './core/project/template';
 import { MANIFEST_PATH, parseManifest, serializeManifest, withAssignment } from './core/project/manifest';
 import { runAgentTurn, abortAgentTurn, type ChatItem } from './core/agent/agent';
@@ -65,6 +66,7 @@ interface AppState {
   resume(): void;
   reset(): void;
   assignPart(componentKey: string, partId: string | null): Promise<void>;
+  loadRobot(robotId: string): Promise<void>;
   setApiKey(key: string): void;
   setModel(model: string): void;
   sendChat(text: string): Promise<void>;
@@ -74,6 +76,12 @@ interface AppState {
 }
 
 let projectStore: ProjectStore | null = null;
+/**
+ * Binary derived assets (robot meshes). Module-level, not React state: they
+ * are multi-MB buffers the UI never renders directly; the sim worker and
+ * replay export read them from here.
+ */
+let projectAssets: Record<string, Uint8Array> = {};
 let worker: Worker | null = null;
 let bootPromise: Promise<void> | null = null; // single-flight: StrictMode mounts effects twice
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -161,6 +169,7 @@ export const useAppStore = create<AppState>((set, get) => {
           script: files['main.control.js'] ?? '',
           seed: config.seed,
           decimation: config.decimation,
+          assets: projectAssets,
         },
       });
     });
@@ -216,9 +225,12 @@ export const useAppStore = create<AppState>((set, get) => {
           await projectStore.ensureSeeded(TEMPLATE_FILES);
           set({ bootStage: 'reading files' });
           const files: Record<string, string> = {};
+          const assets: Record<string, Uint8Array> = {};
           for (const path of await projectStore.list()) {
-            files[path] = await projectStore.read(path);
+            if (isBinaryPath(path)) assets[path] = await projectStore.readBinary(path);
+            else files[path] = await projectStore.read(path);
           }
+          projectAssets = assets;
           set({ files, booted: true });
           get().run();
         })().catch((e: unknown) => {
@@ -278,6 +290,35 @@ export const useAppStore = create<AppState>((set, get) => {
       const manifest = parseManifest(get().files[MANIFEST_PATH]);
       const next = withAssignment(manifest, componentKey, partId);
       await persistFile(MANIFEST_PATH, serializeManifest(next));
+    },
+
+    async loadRobot(robotId) {
+      const robot = robotById(robotId);
+      if (!robot || get().agentBusy) return;
+
+      // A robot load is a project-level change; checkpoint it like a turn so
+      // it is undoable from the same list.
+      set((s) => ({
+        checkpoints: [
+          ...s.checkpoints.slice(-19),
+          { label: `load ${robot.name}`, files: { ...s.files }, tick: frameRef.tick, checksum: frameRef.checksum },
+        ],
+        logs: [...s.logs.slice(-199), { level: 'system', text: `loading robot: ${robot.name} (${robot.license})` }],
+      }));
+
+      for (const [path, url] of Object.entries(robot.assetUrls)) {
+        if (projectAssets[path]) continue; // meshes are immutable derived assets
+        const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+        await projectStore?.writeBinary(path, bytes);
+        projectAssets[path] = bytes;
+      }
+      await persistFile('robot.xml', robot.robotXml);
+      await persistFile('main.control.js', robot.controlJs);
+      await persistFile(
+        MANIFEST_PATH,
+        serializeManifest({ version: 1, assignments: robot.assignments }),
+      );
+      get().run();
     },
 
     setApiKey(key) {
@@ -366,8 +407,18 @@ export const useAppStore = create<AppState>((set, get) => {
         // informational only
       }
 
+      const assetsB64: Record<string, string> = {};
+      for (const [path, bytes] of Object.entries(projectAssets)) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        assetsB64[path] = btoa(bin);
+      }
+
       const artifact = buildReplay({
         files,
+        assets: assetsB64,
         name: config.name,
         seed: config.seed,
         decimation: config.decimation,

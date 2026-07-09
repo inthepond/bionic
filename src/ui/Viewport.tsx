@@ -12,6 +12,10 @@ const GEOM_CAPSULE = 3;
 const GEOM_ELLIPSOID = 4;
 const GEOM_CYLINDER = 5;
 const GEOM_BOX = 6;
+const GEOM_MESH = 7;
+
+/** MJCF convention: group 3 holds collision geoms, hidden in the viewport. */
+const HIDDEN_GROUP = 3;
 
 /** Builds a geometry in the MuJoCo geom frame convention (long axis = Z). */
 function buildGeometry(g: GeomMeta): THREE.BufferGeometry {
@@ -40,8 +44,16 @@ function buildGeometry(g: GeomMeta): THREE.BufferGeometry {
     }
     case GEOM_BOX:
       return new THREE.BoxGeometry(g.size[0] * 2, g.size[1] * 2, g.size[2] * 2);
+    case GEOM_MESH: {
+      if (!g.mesh) return new THREE.BoxGeometry(0.02, 0.02, 0.02);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(g.mesh.vertices, 3));
+      geo.setIndex(new THREE.BufferAttribute(g.mesh.faces, 1));
+      geo.computeVertexNormals();
+      return geo;
+    }
     default:
-      // Meshes and exotic geoms are Phase 3 (asset pipeline); show a marker.
+      // Exotic geoms (hfield, sdf) are not rendered yet; show a marker.
       return new THREE.BoxGeometry(0.02, 0.02, 0.02);
   }
 }
@@ -92,6 +104,7 @@ function SceneGeoms({ scene }: { scene: GeomMeta[] }) {
           }}
           geometry={built[i].geometry}
           material={built[i].material}
+          visible={g.group !== HIDDEN_GROUP}
           matrixAutoUpdate={false}
           receiveShadow
           castShadow

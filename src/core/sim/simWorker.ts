@@ -1,4 +1,4 @@
-import { SimEngine, loadEngineModule, type SimConfig, type TickRecord } from './engine';
+import { SimEngine, loadEngineModule, compileModel, type SimConfig, type TickRecord } from './engine';
 import type {
   FastForwardResult,
   TelemetryQuery,
@@ -162,7 +162,9 @@ function queryTelemetry(query: TelemetryQuery): { summary: TelemetrySummary | nu
 async function validateModel(xml: string): Promise<{ valid: boolean; error?: string; counts?: Record<string, number> }> {
   const mj = await loadEngineModule();
   try {
-    const model = mj.MjModel.from_xml_string(xml);
+    // Validate against the same assets the sim runs with, so mesh-referencing
+    // MJCF edits compile exactly as they will at run time.
+    const model = compileModel(mj, xml, lastConfig?.assets);
     const counts = { bodies: model.nbody, joints: model.njnt, geoms: model.ngeom, actuators: model.nu, sensors: model.nsensor };
     model.delete();
     return { valid: true, counts };

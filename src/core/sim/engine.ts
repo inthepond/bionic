@@ -9,6 +9,8 @@ export interface SimConfig {
   script: string;
   seed: number;
   decimation: number;
+  /** Binary assets (meshes) the MJCF references, keyed by the path it uses. */
+  assets?: Record<string, Uint8Array>;
 }
 
 export interface GeomMeta {
@@ -17,6 +19,10 @@ export interface GeomMeta {
   type: number;
   size: [number, number, number];
   rgba: [number, number, number, number];
+  /** MJCF geom group; group 3 is the collision-geom convention (hidden). */
+  group: number;
+  /** Triangle mesh data (type 7 only), in the geom frame. */
+  mesh?: { vertices: Float32Array; faces: Uint32Array };
 }
 
 export interface JointInfo {
@@ -79,6 +85,26 @@ export function loadEngineModule(): Promise<MainModule> {
   return modulePromise;
 }
 
+/** Compiles MJCF, routing referenced mesh/texture files through a MuJoCo VFS. */
+export function compileModel(
+  mj: MainModule,
+  xml: string,
+  assets?: Record<string, Uint8Array>,
+): MjModel {
+  if (!assets || Object.keys(assets).length === 0) {
+    return mj.MjModel.from_xml_string(xml);
+  }
+  const vfs = new mj.MjVFS();
+  try {
+    for (const [name, bytes] of Object.entries(assets)) {
+      vfs.addBuffer(name, bytes);
+    }
+    return mj.MjModel.from_xml_string(xml, vfs);
+  } finally {
+    vfs.delete();
+  }
+}
+
 /**
  * The deterministic lockstep core: MuJoCo WASM and the script sandbox advance
  * together — one control tick = one sandbox callback + `decimation` physics
@@ -108,7 +134,7 @@ export class SimEngine {
 
     let model: MjModel;
     try {
-      model = mj.MjModel.from_xml_string(config.modelXml);
+      model = compileModel(mj, config.modelXml, config.assets);
     } catch (e) {
       throw new Error(`failed to load robot.xml: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -201,16 +227,37 @@ export class SimEngine {
     const type = model.geom_type;
     const size = model.geom_size;
     const rgba = model.geom_rgba;
+    const dataid = model.geom_dataid;
+    const group = model.geom_group;
     const geoms: GeomMeta[] = [];
     for (let i = 0; i < model.ngeom; i++) {
-      geoms.push({
+      const meta: GeomMeta = {
         name: this.objName(mj.mjtObj.mjOBJ_GEOM.value, i, `geom${i}`),
         type: type[i],
         size: [size[3 * i], size[3 * i + 1], size[3 * i + 2]],
         rgba: [rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3]],
-      });
+        group: group[i],
+      };
+      if (type[i] === 7 && dataid[i] >= 0) meta.mesh = this.meshData(dataid[i]);
+      geoms.push(meta);
     }
     return geoms;
+  }
+
+  /** Copies one mesh's triangles out of the model (render-only data). */
+  private meshData(meshId: number): { vertices: Float32Array; faces: Uint32Array } {
+    const { model } = this;
+    const vertAdr = model.mesh_vertadr[meshId];
+    const vertNum = model.mesh_vertnum[meshId];
+    const faceAdr = model.mesh_faceadr[meshId];
+    const faceNum = model.mesh_facenum[meshId];
+    const vertices = new Float32Array(
+      (model.mesh_vert as Float32Array).subarray(3 * vertAdr, 3 * (vertAdr + vertNum)),
+    );
+    const faces = new Uint32Array(
+      (model.mesh_face as Int32Array).subarray(3 * faceAdr, 3 * (faceAdr + faceNum)),
+    );
+    return { vertices, faces };
   }
 
   get tick(): number {

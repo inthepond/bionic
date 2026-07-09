@@ -1,0 +1,7 @@
+{
+  "upstream": "https://github.com/google-deepmind/mujoco_menagerie/tree/main/trs_so_arm100",
+  "commit": "71f066ad0be9cd271f7ed58c030243ef157af9f4",
+  "license": "Apache-2.0 (see LICENSE in this directory)",
+  "fetched": "2026-07-09",
+  "notes": "Pristine upstream files except bionic.robot.xml, which is derived from so_arm100.xml: adds the bionic determinism options (timestep/iterations/tolerance), a floor plane, and a light."
+}
