@@ -71,10 +71,10 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
   try {
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
       const { files, info } = host.getState();
-      const response = await client.messages.create(
+      const stream = client.messages.stream(
         {
           model,
-          max_tokens: 16000,
+          max_tokens: 64000,
           thinking: { type: 'adaptive' },
           system: buildSystem(files, info),
           tools: [...AGENT_TOOLS, webSearchToolFor(model)],
@@ -83,13 +83,23 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
         { signal: activeAbort.signal },
       );
 
-      // Echo the full content (including thinking blocks) back into history.
-      conversation.push({ role: 'assistant', content: response.content });
-
+      // Text streams into one chat bubble per text block; the bubble is opened
+      // lazily on the first non-whitespace delta so blank blocks emit nothing.
+      let textOpen = false;
       let lastSearchQuery = '';
-      for (const block of response.content) {
-        if (block.type === 'text' && block.text.trim()) {
-          host.emit({ kind: 'assistant', text: block.text });
+      stream.on('text', (_delta, snapshot) => {
+        if (!snapshot.trim()) return;
+        if (textOpen) {
+          host.updateLast({ text: snapshot } as Partial<ChatItem>);
+        } else {
+          host.emit({ kind: 'assistant', text: snapshot });
+          textOpen = true;
+        }
+      });
+      // Fires once per completed content block, in block order.
+      stream.on('contentBlock', (block) => {
+        if (block.type === 'text') {
+          textOpen = false;
         } else if (block.type === 'server_tool_use') {
           // Executed server-side; render the call so the user sees the search.
           lastSearchQuery = String((block.input as { query?: unknown } | null)?.query ?? '');
@@ -104,7 +114,12 @@ export async function runAgentTurn(userText: string, host: AgentHost): Promise<v
             host.updateLast({ status: 'error', detail: block.content.error_code } as Partial<ChatItem>);
           }
         }
-      }
+      });
+
+      const response = await stream.finalMessage();
+
+      // Echo the full content (including thinking blocks) back into history.
+      conversation.push({ role: 'assistant', content: response.content });
 
       if (response.stop_reason === 'refusal') {
         host.emit({ kind: 'system', text: 'the model declined this request' });
