@@ -96,17 +96,21 @@ function summarize(): TelemetrySummary | null {
   };
 }
 
-function fastForward(ticks: number): FastForwardResult {
+function fastForward(ticks: number, checksumEvery?: number): FastForwardResult {
   if (!engine) throw new Error('no simulation loaded');
   pause();
   let scriptError: string | undefined;
   let ran = 0;
+  const checkpoints: { tick: number; checksum: string }[] = [];
   for (; ran < ticks; ran++) {
     try {
       record(engine.step());
     } catch (e) {
       scriptError = e instanceof Error ? e.message : String(e);
       break;
+    }
+    if (checksumEvery && engine.tick % checksumEvery === 0) {
+      checkpoints.push({ tick: engine.tick, checksum: engine.checksum() });
     }
     // Stream a thinned frame stream so the viewport shows the fast run.
     if (ran % 10 === 0) postFrame();
@@ -119,6 +123,7 @@ function fastForward(ticks: number): FastForwardResult {
     checksum: engine.checksum(),
     scriptError,
     summary: summarize(),
+    checkpoints,
   };
 }
 
@@ -186,7 +191,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         break;
       case 'fastForward':
         try {
-          post({ type: 'rpcResult', id: msg.id, ok: true, data: fastForward(msg.ticks) });
+          post({ type: 'rpcResult', id: msg.id, ok: true, data: fastForward(msg.ticks, msg.checksumEvery) });
         } catch (e) {
           post({ type: 'rpcResult', id: msg.id, ok: false, error: e instanceof Error ? e.message : String(e) });
         }

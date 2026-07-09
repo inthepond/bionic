@@ -23,6 +23,8 @@ export interface FastForwardResult {
   checksum: string;
   scriptError?: string;
   summary: TelemetrySummary | null;
+  /** Chained state hashes sampled every `checksumEvery` ticks, if requested. */
+  checkpoints: { tick: number; checksum: string }[];
 }
 
 export type WorkerRequest =
@@ -30,7 +32,7 @@ export type WorkerRequest =
   | { type: 'start' }
   | { type: 'pause' }
   | { type: 'reset' }
-  | { type: 'fastForward'; id: number; ticks: number }
+  | { type: 'fastForward'; id: number; ticks: number; checksumEvery?: number }
   | { type: 'getTelemetry'; id: number; query: TelemetryQuery }
   | { type: 'validateModel'; id: number; xml: string };
 

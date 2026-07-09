@@ -10,6 +10,7 @@ export function Toolbar() {
   const pause = useAppStore((s) => s.pause);
   const resume = useAppStore((s) => s.resume);
   const reset = useAppStore((s) => s.reset);
+  const exportReplay = useAppStore((s) => s.exportReplay);
 
   return (
     <header className="toolbar">
@@ -33,6 +34,14 @@ export function Toolbar() {
         )}
         <button className="btn" onClick={reset} disabled={status === 'idle' || status === 'loading'}>
           Reset
+        </button>
+        <button
+          className="btn"
+          onClick={() => void exportReplay()}
+          disabled={status === 'idle' || status === 'loading'}
+          title="Download a replay file: anyone can re-run it and verify the state hashes bit-for-bit"
+        >
+          Export replay
         </button>
       </div>
 

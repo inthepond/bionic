@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "determinism": "tsx harness/run.ts",
+    "replay": "tsx harness/replay.ts",
     "catalog:check": "tsx harness/validateCatalog.ts",
     "catalog:import:dynamixel": "tsx harness/importDynamixel.ts"
   },

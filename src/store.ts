@@ -5,6 +5,8 @@ import { openOpfsProject, type ProjectStore } from './core/fs/opfs';
 import { TEMPLATE_FILES, parseProjectConfig } from './core/project/template';
 import { MANIFEST_PATH, parseManifest, serializeManifest, withAssignment } from './core/project/manifest';
 import { runAgentTurn, abortAgentTurn, type ChatItem } from './core/agent/agent';
+import { buildReplay, REPLAY_CHECKSUM_EVERY, type ReplayArtifact } from './core/replay/replay';
+import type { FastForwardResult } from './core/sim/protocol';
 
 export type SimStatus = 'idle' | 'loading' | 'running' | 'paused' | 'error';
 
@@ -68,6 +70,7 @@ interface AppState {
   sendChat(text: string): Promise<void>;
   stopAgent(): void;
   restoreCheckpoint(index: number): Promise<void>;
+  exportReplay(): Promise<ReplayArtifact | null>;
 }
 
 let projectStore: ProjectStore | null = null;
@@ -327,6 +330,71 @@ export const useAppStore = create<AppState>((set, get) => {
 
     stopAgent() {
       abortAgentTurn();
+    },
+
+    async exportReplay() {
+      const { files } = get();
+      const ticks = frameRef.tick;
+      if (ticks < 1) {
+        set((s) => ({
+          logs: [...s.logs.slice(-199), { level: 'system', text: 'replay: nothing to export — run the sim first' }],
+        }));
+        return null;
+      }
+      const config = parseProjectConfig(files['project.json']);
+
+      // Determinism makes export a re-run: rebuild from the same files and
+      // fast-forward to the current tick, recording the hash trail.
+      const info = await initSim(false);
+      const result = await rpc<FastForwardResult>({
+        type: 'fastForward',
+        ticks,
+        checksumEvery: REPLAY_CHECKSUM_EVERY,
+      });
+      if (!result.completed) {
+        set((s) => ({
+          logs: [...s.logs.slice(-199), { level: 'error', text: `replay export failed: ${result.scriptError}` }],
+        }));
+        return null;
+      }
+
+      let enginePins: Record<string, string> = {};
+      try {
+        const raw = JSON.parse(files['project.json'] ?? '{}') as { engine?: Record<string, string> };
+        if (raw.engine && typeof raw.engine === 'object') enginePins = raw.engine;
+      } catch {
+        // informational only
+      }
+
+      const artifact = buildReplay({
+        files,
+        name: config.name,
+        seed: config.seed,
+        decimation: config.decimation,
+        engine: enginePins,
+        ticks: result.ticksRun,
+        controlDt: info.controlDt,
+        finalTime: result.simTime,
+        checksum: result.checksum,
+        checkpoints: result.checkpoints,
+        created: new Date().toISOString(),
+      });
+
+      const blob = new Blob([JSON.stringify(artifact, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${config.name}.replay.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      set((s) => ({
+        logs: [
+          ...s.logs.slice(-199),
+          { level: 'system', text: `replay exported: ${result.ticksRun} ticks, state ${result.checksum}` },
+        ],
+      }));
+      return artifact;
     },
 
     async restoreCheckpoint(index) {
