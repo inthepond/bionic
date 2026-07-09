@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SimInfo } from '../sim/engine';
+import { buildFeatures } from '../spec/features';
 import type { FastForwardResult, TelemetryQuery } from '../sim/protocol';
 import { MANIFEST_PATH, parseManifest } from '../project/manifest';
 import { mergedCatalog } from '../../catalog';
@@ -221,6 +222,7 @@ export async function executeTool(
       const { files, info } = ctx.getState();
       return JSON.stringify({
         interface: info,
+        features: info ? buildFeatures(info) : null,
         files: Object.keys(files).sort(),
         project: files['project.json'] ?? null,
         partAssignments: parseManifest(files[MANIFEST_PATH]).assignments,

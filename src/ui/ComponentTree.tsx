@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAppStore } from '../store';
 import { MANIFEST_PATH, parseManifest, type RobotManifest } from '../core/project/manifest';
+import { buildFeatures } from '../core/spec/features';
 import { alternativesFor, formatPrice, mergedCatalog, partById, partsInCategory } from '../catalog';
 import type { PartCategory, PartRecord } from '../catalog/types';
 
@@ -305,6 +306,32 @@ function BomStrip({ parts, manifest }: { parts: PartRecord[]; manifest: RobotMan
   );
 }
 
+function FeatureRows() {
+  const info = useAppStore((s) => s.info);
+  const features = useMemo(() => (info ? buildFeatures(info) : null), [info]);
+  if (!features) return null;
+  const entries = [
+    ...Object.entries(features.observation),
+    ...Object.entries(features.action),
+  ];
+  if (entries.length === 0) return null;
+  return (
+    <Group label="interface">
+      {entries.map(([key, spec]) => (
+        <div key={key} className="ctree-leaf">
+          <span className="ctree-row kind-sensor">
+            <span className="ctree-kind">{key.startsWith('action') ? 'action' : 'obs'}</span>
+            <span className="ctree-label">{key}</span>
+            <span className="ctree-detail" title={spec.names.join(', ')}>
+              float64[{spec.shape[0]}]
+            </span>
+          </span>
+        </div>
+      ))}
+    </Group>
+  );
+}
+
 export function ComponentTree() {
   const files = useAppStore((s) => s.files);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -349,6 +376,7 @@ export function ComponentTree() {
             ))}
           </Group>
         )}
+        <FeatureRows />
         {facetGroups.map(([facet, nodes]) => (
           <Group key={facet} label={facet}>
             {nodes.map((c) => (

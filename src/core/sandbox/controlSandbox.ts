@@ -90,6 +90,24 @@ export class ControlSandbox {
     }
   }
 
+  /**
+   * Defines a global from a JSON payload (e.g. `robot` with the feature
+   * spec). Deterministic: pure data, no clocks or entropy. Runs after the
+   * script's top level, so scripts read it inside control(), not at load.
+   */
+  setGlobalJson(name: string, json: string): void {
+    const jsonHandle = this.ctx.newString(json);
+    try {
+      const fn = this.ctx.unwrapResult(
+        this.ctx.evalCode(`(function (j) { globalThis[${JSON.stringify(name)}] = JSON.parse(j); })`, 'setGlobal.js'),
+      );
+      this.ctx.unwrapResult(this.ctx.callFunction(fn, this.ctx.undefined, jsonHandle)).dispose();
+      fn.dispose();
+    } finally {
+      jsonHandle.dispose();
+    }
+  }
+
   /** Runs one control callback. Returns the action as a JSON string ('null' if none). */
   tick(t: number, obsJson: string): string {
     this.runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + TICK_CPU_BUDGET_MS));

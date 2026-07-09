@@ -1,6 +1,7 @@
 import loadMujoco from '@mujoco/mujoco';
 import type { MainModule, MjData, MjModel } from '@mujoco/mujoco';
 import { ControlSandbox, type SandboxLog } from '../sandbox/controlSandbox';
+import { buildFeatures } from '../spec/features';
 import { Fnv1a64 } from './checksum';
 
 export interface SimConfig {
@@ -97,6 +98,9 @@ export class SimEngine {
     private readonly config: SimConfig,
   ) {
     this.info = this.buildInfo();
+    // Scripts can enumerate the interface inside control() via robot.spec
+    // (LeRobot-style named feature dicts, generated from the model).
+    this.sandbox.setGlobalJson('robot', JSON.stringify({ spec: buildFeatures(this.info) }));
   }
 
   static async create(config: SimConfig, onLog: SandboxLog): Promise<SimEngine> {

@@ -61,6 +61,8 @@ const CONTROL_JS = `// bionic control script
 // - obs.joints:  { name: { pos, vel } } for every hinge/slide joint
 // - obs.sensors: { name: value }
 // - return: actuator targets by name (or null to hold the previous command)
+// - robot.spec (global): named Observation/Action feature dicts generated
+//   from the robot model — actuator names, ranges, observation keys
 //
 // The loop is deterministic: same script + same seed => a bit-identical run
 // on every machine. Math.random() is seeded; Date.now() is sim time.
