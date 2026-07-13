@@ -44,10 +44,11 @@ build run of 2026-07-09 (phases 2.1 and 4 through 8, commits `a55311a` ..
 
 ## Open questions
 
-- **E2E scripts:** the browser E2Es written during the run (streaming,
-  checkpoint restore, replay export/verify, Menagerie load, Python tier)
-  live only in the session scratchpad. Check them in under `harness/e2e/`
-  with an `npm run e2e` script? They are the de-facto regression suite.
+- **E2E scripts:** RESOLVED 2026-07-13 — rebuilt and checked in under
+  `harness/e2e/` (`npm run e2e`, six tests, mocked SSE Anthropic API, zero
+  tokens). Root-caused a real dev-mode bug along the way: vite's dep
+  optimizer discovered `pyodide` on the first Python run and force-reloaded
+  the page; now in `optimizeDeps.exclude`.
 - **Replay sharing:** next step would be loading `.replay.json` (or a URL
   fragment) back into the IDE. Prioritize that over URDF import / more
   Menagerie robots?

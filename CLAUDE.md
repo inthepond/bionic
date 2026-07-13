@@ -17,6 +17,7 @@ The AI-native IDE for robotic engineering: a browser IDE where people build robo
 - Phase 6 shipped: `src/core/spec/features.ts` derives LeRobot-style Obs/Action feature dicts from the model; exposed as the `robot.spec` sandbox global, the `features` key of query_robot, and an "interface" group in the component tree.
 - Phase 7 shipped: Menagerie import. `trs_so_arm100` vendored under `src/assets/robots/` (Apache-2.0, pinned commit in SOURCE.json); engine compiles MJCF through a MuJoCo VFS when binary assets exist; viewport renders real mesh geometry (group-3 collision geoms hidden); OPFS store handles nested paths + binary; toolbar "Load robot" writes files + meshes (checkpointed, undoable).
 - Phase 8 shipped: Pyodide script tier (pinned 314.0.2). `project.json "script": "main.control.py"` runs Python under Pyodide in the same lockstep worker via a common `ControlRuntime` interface; seeded random/os.urandom, sim-time clocks, PYTHONHASHSEED=0, per-run namespace isolation. Pyodide runtime files are copied to `/pyodide/` by vite config (gitignored) and imported at runtime through a Function-wrapped import. The harness runs both tiers against goldens; the Python template reproduces the JS checksum exactly.
+- Browser E2E suite checked in (`harness/e2e/`, `npm run e2e`): playwright-core drives installed Chrome against a Vite dev server; the Anthropic API is the only mock (scripted SSE via `page.route`, zero tokens). Six tests: boot/OPFS persistence, streaming agent turn (its run_sim tool result must equal the Node golden hash — a browser-vs-Node determinism check), checkpoint restore, replay export verified bit-for-bit by `harness/replay.ts`, SO-ARM100 Menagerie load (mesh replay round-trip included), and Python-tier hash-trail equality with the JS tier. Tests read app state through `window.__bionicStore`, a dev-only handle exposed in `main.tsx`.
 - Next: replay import/viewing (load a .replay.json back into the IDE; replay URLs), per-tick CPU budget + js-bridge lockdown for the py tier, python syntax highlighting, snapshotting mid-run sim state into replays (qacc_warmstart in checksums), URDF import.
 
 ## Platform decision: browser, no desktop shell
@@ -83,6 +84,8 @@ npm run determinism      # headless Node run of the same engine; verifies harnes
 npm run determinism -- --update   # re-golden after an INTENTIONAL determinism-relevant change
 npm run catalog:check    # validates every src/catalog/parts/*.json record
 npm run catalog:import:dynamixel   # regenerate Dynamixel X-series records from the vendor data file
+npm run e2e              # browser E2E suite (installed Chrome, mocked Anthropic API, zero tokens)
+npm run e2e -- python    # run only tests whose name matches; E2E_DEBUG=1 for vite/nav logging
 ```
 
 Phase 1 status (verified July 2026): browser worker and Node harness produce bit-identical state
@@ -99,6 +102,9 @@ hashes for the template arm (e.g. tick 130 → `17827378364a4c54` in both). Gotc
 - Fixed grid tracks do not clip their items: `min-width: auto` lets one wide row (e.g. an
   actuator row with a part badge) push a whole column under its neighbor, where later DOM
   paints over it and clicks silently stop landing. Guard columns with `min-width: 0`.
+- Vite's dep optimizer discovers `pyodide` on the first Python-tier run and force-reloads the
+  page mid-session (dev only, breaks the running sim and any un-debounced file writes) — it is
+  pinned in `optimizeDeps.exclude` alongside the emscripten packages; keep it there.
 
 Catalog rules: every spec value in `src/catalog/parts/*.json` must be verifiable against the
 record's `sources`, with a `provenance` line saying when/against what it was verified. Sparse

@@ -12,6 +12,7 @@ Status: **Phase 3 — the parts catalog is live.** MuJoCo (official WASM build) 
 npm install
 npm run dev            # open the printed URL (Chromium recommended)
 npm run determinism    # headless Node run, verifies the golden state hash
+npm run e2e            # browser end-to-end suite (installed Chrome; the agent API is mocked)
 ```
 
 Edit `main.control.js` in the IDE and press Run (or Cmd+Enter). The `control(t, obs)` callback runs at a fixed 50 Hz of simulated time and returns actuator targets by name.

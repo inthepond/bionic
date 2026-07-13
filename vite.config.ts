@@ -30,9 +30,12 @@ export default defineConfig({
   // Vendored robot meshes (Menagerie pattern) ship as static assets.
   assetsInclude: ['**/*.stl'],
   // Emscripten packages resolve their .wasm via `new URL(..., import.meta.url)`;
-  // keep them out of the dep optimizer so those URLs stay intact.
+  // keep them out of the dep optimizer so those URLs stay intact. pyodide is
+  // excluded too: the browser loads it from /pyodide/ (the npm package is the
+  // Node harness's copy), and letting the optimizer discover it mid-session
+  // forces a full page reload on the first Python-tier run.
   optimizeDeps: {
-    exclude: ['@mujoco/mujoco', 'quickjs-emscripten'],
+    exclude: ['@mujoco/mujoco', 'quickjs-emscripten', 'pyodide'],
   },
   worker: {
     format: 'es',
