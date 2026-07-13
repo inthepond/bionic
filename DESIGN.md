@@ -1,4 +1,4 @@
-# bionic — Cursor for Robotic Engineering
+# bionic — The AI-Native IDE for Robotic Engineering
 
 **Architecture and design document. Drafted July 2026 from a verified multi-agent research pass (9 research lenses, ~30 fact-check agents against primary sources: repos, npm registry, license files, vendor docs). Every load-bearing claim below was checked against a primary source in June–July 2026; links inline.**
 
@@ -22,14 +22,14 @@ Nobody ships this combination, but every pillar has prior art and the space is c
 | Who | What they are | What they lack |
 |---|---|---|
 | [URDF-Studio](https://github.com/OpenLegged/URDF-Studio) (Apache-2.0, v1.0 Mar 2026, pushed weekly) | Browser robot **modeler**: Three.js/React, NL robot generation, motor library, URDF/MJCF/USD export | No scripting IDE, no agent loop, no live deterministic sim. **Closest competitor and pace-setter: repo-to-v1.0 in 4 months.** |
-| [Antioch](https://techcrunch.com/2026/04/16/this-simulation-startup-wants-to-be-the-cursor-for-physical-ai/) ($8.5M seed, Apr 2026) | "Cursor for physical AI" — cloud sensor/perception sim for AVs, drones | Validates existing autonomy stacks; doesn't build robots. Owns the adjacent brand — position against it explicitly. |
+| [Antioch](https://techcrunch.com/2026/04/16/this-simulation-startup-wants-to-be-the-cursor-for-physical-ai/) ($8.5M seed, Apr 2026) | AI-assisted cloud sensor/perception sim for AVs, drones | Validates existing autonomy stacks; doesn't build robots. Owns the adjacent brand — position against it explicitly. |
 | [Genesis](https://github.com/Genesis-Embodied-AI/Genesis) (Apache-2.0, 29.5k stars) | Fast multi-physics engine | The NL "generative robotics framework" announced Dec 2024 **still hasn't shipped** (July 2026). Cautionary tale: don't launch on the promise of the generative layer. |
 | Zoo/KittyCAD, Adam (YC W25) | Text-to-CAD agents | Parts, not robots. Prove the chat-to-physical-design interaction model and code-as-artifact moat. |
 | [Text2Robot](https://github.com/generalroboticslab/Text2Robot) (Duke, Apache-2.0) | Academic text→walking quadruped pipeline | Research-grade, quadrupeds only, never productized. Minable. |
 | Viam, Foxglove, The Construct, Intrinsic Flowstate | Operate/observe/educate on existing robots | None create robots; none couple an agent to a deterministic sim. |
 | [LeRobot](https://github.com/huggingface/lerobot) (Apache-2.0, 25k stars, very active) | Robot learning runtime + open hardware ecosystem, 58k+ community datasets | Not an IDE. **Best evidence of demand and the natural ecosystem to plug into.** |
 
-Assessment from the research: the window for an open-source general-purpose "Cursor for robotics" is genuinely open, but likely **6–18 months**. The counter-positioning that a funded startup can't cheaply copy: free, static, local-first, deterministic, Apache-2.0-forever.
+Assessment from the research: the window for an open-source general-purpose AI robotics IDE is genuinely open, but likely **6–18 months**. The counter-positioning that a funded startup can't cheaply copy: free, static, local-first, deterministic, Apache-2.0-forever.
 
 ## 3. The stack (decisions)
 
@@ -167,7 +167,7 @@ SerialBackend over Web Serial (Feetech bus / ESP32; esptool-js flashing), LeRobo
 
 1. **MuJoCo WASM bindings are officially WIP** — pin versions; mjspec bindings (procedural model editing) untested; until they mature, the host applies the agent's validated structured patches by re-serializing the MJCF itself rather than calling mjspec. Review quarterly.
 2. **URDF-Studio's velocity** — repo-to-v1.0 in four months, weekly pushes; expect it to add scripting/sim. Interop with its formats; differentiate on the deterministic loop + agent.
-3. **The category window (6–18 months)** — Antioch owns adjacent branding; claim "Cursor for robotic engineering" in the README with a comparison table now.
+3. **The category window (6–18 months)** — Antioch owns adjacent branding; state bionic's own category ("the AI-native IDE for robotic engineering") in the README with a comparison table now.
 4. **Component data staleness** — distributor APIs cover electronics only; specialty actuator vendors need scrapers/curation; every record carries provenance + staleness fields.
 5. **Convex decomposition gap** — no WASM CoACD exists; budget the port or accept the server-service interim.
 6. **Determinism regressions** — the differentiator dies quietly without checksum tests; that is why the headless harness ships inside Phase 1, not later.

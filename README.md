@@ -1,6 +1,6 @@
 # bionic
 
-**Cursor for robotic engineering.** A browser IDE where you build robots with natural language: a file tree of scripts, a drillable robot component tree, a central 3D simulation that responds *exactly* as your scripts dictate, and an AI engineering agent.
+**The AI-native IDE for robotic engineering.** A browser IDE where you build robots with natural language: a file tree of scripts, a drillable robot component tree, a central 3D simulation that responds *exactly* as your scripts dictate, and an AI engineering agent.
 
 The differentiator is determinism: same script + same seed = a bit-identical run on every machine. A run is reproducible from a URL-sized artifact, and CI can verify simulation behavior with a hash.
 

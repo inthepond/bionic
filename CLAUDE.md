@@ -1,6 +1,6 @@
 # bionic
 
-Cursor for robotic engineering: a browser IDE where people build robots with natural language. Four panels — file tree, robot component tree, 3D simulation viewport, AI chat agent — that are all views of one source of truth: a directory of human-diffable text files. The core differentiator is **deterministic script-to-sim coupling**: the simulated robot responds exactly as the scripts dictate, bit-reproducibly, on every machine.
+The AI-native IDE for robotic engineering: a browser IDE where people build robots with natural language. Four panels — file tree, robot component tree, 3D simulation viewport, AI chat agent — that are all views of one source of truth: a directory of human-diffable text files. The core differentiator is **deterministic script-to-sim coupling**: the simulated robot responds exactly as the scripts dictate, bit-reproducibly, on every machine.
 
 **Read `DESIGN.md` before making architectural decisions.** It is the canonical architecture document, synthesized July 2026 from a multi-agent research pass with every load-bearing claim verified against primary sources. This file is the working guide; DESIGN.md is the constitution.
 
