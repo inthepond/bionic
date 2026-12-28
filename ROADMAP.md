@@ -19,7 +19,7 @@ The aim: anyone can go from an idea to a robot on their desk, and the parts list
 1. **Build one.** Print the desk arm, bolt in real STS3215 motors, and correct the horn screw circle and shaft position in the templates. Until this is done the files are unproven.
 2. **A real sign-in.** Try *Continue with ChatGPT* and the Claude Desktop extension with real accounts. Both are built to the published rules and tested against stand-ins only.
 3. **Shorter installs.** Publish to npm so `npx @inthepond/bionic` starts at once, and attach `bionic.mcpb` to a GitHub release.
-4. **Claude on the web and phone, nothing to install.** Bionic already works as a page on claude.ai, where each visitor uses their own Claude plan. It needs sharing. A hosted connector is the next step after that, and needs a server.
+4. **Claude on the web and phone, nothing to install.** Today Claude needs the desktop app or Claude Code. A hosted connector would remove that, and needs a server.
 5. **A link to try.** Turn on GitHub Pages and run the `pages` workflow. Plans can't be used from a plain web page, so this one has the guide only.
 6. **Real motors.** Web Serial to a Feetech bus: read positions, then send the same `control(t, obs)` output the simulation gets.
 7. **Assembly steps and a screw list,** generated from the same files, added to the build pack.

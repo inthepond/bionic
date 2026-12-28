@@ -100,6 +100,8 @@ npm run test:parts       # shapes, print files, slots, checks, all four families
 npm run test:host        # after a build: ChatGPT sign-in and MCP end to end, with stand-ins
 npm run host:tools       # rewrites host/tools.json after changing a tool
 npm run mcpb             # packs release/bionic.mcpb for Claude Desktop
+npm run brand            # after a build: redraws every logo file from src/ui/logoShapes.ts
+npm run film             # after a build: re-films the README GIFs (needs ffmpeg; gifski looks better)
 npm run ascii            # re-films the start screen's text robots after changing a family
 npm run catalog:check    # validates every src/catalog/parts/*.json record
 npm run catalog:import:dynamixel   # regenerate Dynamixel X-series records from the vendor data file

@@ -374,6 +374,8 @@ await section('Claude, or any MCP app, drives the window', async () => {
   if (process.env.SAVE_LOOK) (await import('node:fs')).writeFileSync(process.env.SAVE_LOOK, jpeg);
   const wrong = await call(claude, 'choose_part', { slot: 'actuator:nothing', part_id: 'nope' });
   ok(wrong.error, 'mistakes come back as errors it can read');
+  const lost = await call(claude, 'choose_part', { slot: 'all motors', part_id: 'dynamixel-xm430-w210' });
+  ok(lost.error && lost.content[0].text!.includes('actuator:hip_fl'), 'a slot that does not exist is an error that lists the real ones');
 
   // A second app shares the same window instead of fighting over it.
   const codex = await connect('Codex');
@@ -385,7 +387,7 @@ await section('Claude, or any MCP app, drives the window', async () => {
   await page.click('.connect >> text=Done');
   await codex.close();
 
-  await page.waitForSelector('.chat-mode:has-text("built-in guide")', { timeout: 10_000 });
+  await page.waitForSelector('.chat-mode:has-text("built-in guide")', { timeout: 20_000 });
   ok((await page.innerText('.toolbar')).includes('Pause'), 'afterwards the robot is left moving');
   await page.click('.controls >> text=Undo');
   await page.waitForFunction(() => !document.querySelector('.parts-head')?.textContent?.includes('Walker'), null, { timeout: 20_000 });

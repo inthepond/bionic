@@ -245,6 +245,12 @@ function applyStringEdit(current: string, oldString: string, newString: string):
   return current.slice(0, first) + newString + current.slice(first + oldString.length);
 }
 
+/** A slot that isn't there must be an error, or the caller believes the change was made. */
+function knownSlot(ctx: ToolContext, slot: unknown): void {
+  const keys = slotsOf(ctx.project).map((s) => s.key);
+  if (!keys.includes(String(slot))) throw new Error(`no slot "${String(slot)}" on this robot. Slots: ${keys.join(', ')}`);
+}
+
 export async function executeTool(
   name: string,
   input: Record<string, unknown>,
@@ -359,6 +365,7 @@ export async function executeTool(
     }
 
     case 'choose_part': {
+      knownSlot(ctx, input.slot);
       const result = await choosePart(ctx.project, String(input.slot ?? ''), input.part_id === null ? null : String(input.part_id ?? ''), {
         alsoSame: input.all_matching === true,
       });
@@ -366,6 +373,7 @@ export async function executeTool(
     }
 
     case 'design_part': {
+      if (input.slot !== undefined) knownSlot(ctx, input.slot);
       const files = ctx.project.files();
       const id = typeof input.id === 'string' && input.id ? input.id : '';
       const old = id ? parseDesignMeta(files[designMetaPath(id)], id) : null;
@@ -395,6 +403,7 @@ export async function executeTool(
     }
 
     case 'set_sourcing': {
+      knownSlot(ctx, input.slot);
       const status = input.status === 'unavailable' || input.status === 'have' ? input.status : null;
       await setStatus(ctx.project, String(input.slot ?? ''), status);
       return JSON.stringify({ ok: true });

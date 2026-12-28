@@ -22,6 +22,9 @@ export interface Check {
 /** Servos run hot and lose position well before they stall; half of stall is a common comfort line. */
 export const COMFORT = 0.5;
 
+/** A stronger motor is usually a heavier one, so a new motor needs this much more than was measured. */
+export const SPARE = 1.2;
+
 /** The gentlest motor that would do this job comfortably, on the same bus and supply where possible. */
 export function suggestMotor(
   effortNm: number,
@@ -30,7 +33,6 @@ export function suggestMotor(
   manifest: RobotManifest,
   exclude: Set<string> = new Set(),
 ): PartRecord | undefined {
-  // A stronger motor is usually a heavier one, so ask for a little more than was measured.
   const room = (slack: number) => parts.filter((p) => {
     if (p.kind !== 'smart-servo' || p.id === current?.id || exclude.has(p.id)) return false;
     if (/^2x/i.test(p.id.replace('dynamixel-', ''))) return false; // two-axis modules do not drop in
@@ -38,7 +40,7 @@ export function suggestMotor(
     const t = stallTorque(p, supply);
     return supply !== null && t !== null && t.nm * COMFORT >= effortNm * slack;
   });
-  const roomy = room(1.2);
+  const roomy = room(SPARE);
   const fits = roomy.length > 0 ? roomy : room(1);
   const currentBus = current ? busOf(current) : null;
   const score = (p: PartRecord) => {

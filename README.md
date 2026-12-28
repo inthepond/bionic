@@ -1,19 +1,29 @@
-# bionic
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+    <img src="brand/logo.svg" alt="bionic" height="76">
+  </picture>
+</h1>
 
 **Describe a robot. Get a working simulation, a list of parts to buy, and files to print the rest.**
 
 Runs on your computer, in your browser. No API key. Bring your ChatGPT or Claude plan if you want an AI to do the work.
 
-![A sentence becomes a walking robot, its motor goes out of stock, and the printed parts reshape around the replacement](.github/bionic.gif)
+![Typing "a small robot dog" builds a walking robot with its parts list. Asking for longer legs rebuilds it.](.github/media/describe.gif)
 
-## What it does
+## Can't buy a part? Change it, or make it.
 
-| | |
+Every piece of the robot is on the list: something to buy, something to make, or still open. Swap a motor and the printed parts around it change shape to fit, and the simulation gets the new motor's real strength and weight.
+
+![A motor is marked as impossible to get, another is chosen, and the legs and body reshape around it](.github/media/out-of-stock.gif)
+
+Any part opens on its own, even with no robot at all. Move the sliders, save it as 3MF or STL, print it.
+
+![Sliders widen a motor bracket, it turns to its printing position, and it is saved as 3MF](.github/media/design-a-part.gif)
+
+| Also | |
 |---|---|
-| **Start from a sentence** | "a small robot dog", "an arm that picks things up". Or pick one of four robots: arm, walker, rover, desk companion. |
-| **Every piece is on the list** | Motors, sensors, controller, power supply and every printed part. Each one is something to buy, something to make, or still open. |
-| **Can't buy it? Design it.** | Open any part on its own, move the sliders, save it as 3MF or STL. Works for a single part with no robot at all. |
-| **Parts change the physics** | Swap a motor and the simulated joint gets its real torque limit and weight, and the prints around it change shape to fit. |
+| **Four robots to start from** | Arm, walker, rover, desk companion. |
 | **It checks the design** | Are the motors strong enough, do the voltages match, does each print fit your printer, does it stay upright? |
 | **One download to build from** | Shopping list, print files and the project itself in one zip. Open it again in any browser. |
 
@@ -26,6 +36,8 @@ npx -y github:inthepond/bionic
 It opens in your browser. The first run takes a minute or two to build. From a clone: `npm install`, then `npm start`.
 
 ## Use the AI plan you already have
+
+![Claude builds an arm, tests it, swaps the motors and tests it again, while the Bionic window follows](.github/media/ask-in-claude.gif)
 
 The built-in guide needs nothing and knows a short list of requests: build, resize, speed up, swap a motor, change material, check, cost. It is not an AI and says so. For anything else, bring the AI you already pay for. No API key.
 
@@ -48,6 +60,8 @@ Whoever answers uses the same tools, so every number they report was measured in
 ## Under the surface
 
 Press **Code**. The whole robot is a folder of text files.
+
+![In Code, SPEED changes from 1 to 2 and the arm moves twice as fast](.github/media/code.gif)
 
 | File | What it is |
 |---|---|
@@ -90,6 +104,8 @@ npm run catalog:check   # every part record against its schema
 npm run e2e             # the real app in Chrome, no tokens spent
 npm run build && npm run test:host   # ChatGPT sign-in and MCP, against stand-ins
 ```
+
+The films above come from the real app: `npm run build && npm run film`. Waiting is shortened, and in the Claude one a script makes the calls Claude would. The logo is a robot part, and comes as a [keyring to print](brand/keyring.3mf). All its files are in [`brand/`](brand).
 
 What comes next is in [ROADMAP.md](ROADMAP.md), how it is built is in [DESIGN.md](DESIGN.md). Adding a part to the catalog is one JSON file with its sources: see `src/catalog/parts/`.
 

@@ -227,7 +227,7 @@ function CameraRig({ scene, light }: { scene: GeomMeta[] | null; light: React.Re
       const centre = box.getCenter(new THREE.Vector3());
       const reach = Math.max(0.09, box.getSize(new THREE.Vector3()).length() / 2);
       const narrow = Math.min(1, (camera as THREE.PerspectiveCamera).aspect);
-      const far = (reach * 3.0) / Math.max(0.55, narrow);
+      const far = (reach * 3.15) / Math.max(0.5, narrow ** 1.25);
       camera.position.set(centre.x + far * 0.62, centre.y + far * 0.42, centre.z + far * 0.7);
       orbit.target.copy(centre);
       target.current.copy(centre);

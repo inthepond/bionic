@@ -30,9 +30,7 @@ export async function run(browser: Browser, baseUrl: string): Promise<void> {
         .__bionicStore;
       store?.getState().updateFile('notes.txt', m);
     }, marker);
-    await page.waitForTimeout(700); // updateFile debounces the OPFS write by 400ms
-
-    await page.reload();
+    await page.reload(); // at once: an edit must survive even before its delayed save
     await page.waitForSelector('.toolbar', { timeout: 60_000 });
     await untilState(page, (s) => s.simStatus === 'running', 'sim running after reload');
     const after = await getState(page);

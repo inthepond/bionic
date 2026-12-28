@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAppStore, type MobileTab } from './store';
+import { Logo } from './ui/Logo';
 import { Toolbar } from './ui/Toolbar';
 import { FileTree } from './ui/FileTree';
 import { ComponentTree } from './ui/ComponentTree';
@@ -58,7 +59,7 @@ export default function App() {
   if (!booted) {
     return (
       <div className="boot-screen">
-        <div className="brand">bionic</div>
+        <div className="brand"><Logo /></div>
         <div className="boot-note">{bootError ? `bionic could not start: ${bootError}` : 'Opening your project'}</div>
       </div>
     );

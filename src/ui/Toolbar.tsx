@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store';
+import { Logo } from './Logo';
 import { ROBOT_LIBRARY } from '../core/project/robots';
 
 function FileMenu() {
@@ -70,7 +71,7 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <button type="button" className="brand" onClick={() => setStarted(false)} aria-label="bionic, start again">
-        bionic
+        <Logo />
       </button>
 
       {started && (

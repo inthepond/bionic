@@ -9,7 +9,7 @@ import { useAppStore } from '../store';
 import { alternativesFor, partById, partsInCategory } from '../catalog';
 import type { PartRecord } from '../catalog/types';
 import { motorBody, stallTorque, voltageRange } from '../catalog/specs';
-import { COMFORT } from '../core/bom/checks';
+import { COMFORT, SPARE } from '../core/bom/checks';
 import { supplyFor } from '../core/bom/power';
 import { FACET_CATEGORY, type Slot, type SlotFacet } from '../core/bom/slots';
 import type { AsciiSolid } from '../core/ascii/render';
@@ -49,9 +49,13 @@ function FitCamera({ reach, view }: { reach: number; view: string }) {
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     const half = (cam.fov * Math.PI) / 360;
-    const clear = Math.max(0.4, (size.height - TITLE_PX - FACTS_PX) / size.height);
-    const far = (reach * 1.12) / Math.sin(Math.atan(Math.tan(half) * Math.min(clear, size.width / size.height)));
-    cam.setViewOffset(size.width, size.height, 0, -(TITLE_PX - FACTS_PX) / 2, size.width, size.height);
+    // In a low, wide panel there is more room beside the title than under it.
+    const beside = size.height < 400 && size.width > 420;
+    const top = beside ? 34 : TITLE_PX;
+    const wide = beside ? 0.52 : 1;
+    const clear = Math.max(0.4, (size.height - top - FACTS_PX) / size.height);
+    const far = (reach * 1.12) / Math.sin(Math.atan(Math.tan(half) * Math.min(clear, (size.width * wide) / size.height)));
+    cam.setViewOffset(size.width, size.height, beside ? -size.width * 0.21 : 0, -(top - FACTS_PX) / 2, size.width, size.height);
     cam.position.set(far * 0.6, far * 0.42, far * 0.68);
     cam.lookAt(0, 0, 0);
     cam.updateProjectionMatrix();
@@ -303,7 +307,8 @@ function fitWords(part: PartRecord, need: number | undefined, supply: number | n
   const t = stallTorque(part, supply);
   if (!t) return { text: '', level: '' };
   if (need === undefined || need === 0) return { text: `${t.nm} N·m`, level: '' };
-  if (t.nm * COMFORT >= need) return { text: `${t.nm} N·m, plenty`, level: 'good' };
+  if (t.nm * COMFORT >= need * SPARE) return { text: `${t.nm} N·m, plenty`, level: 'good' };
+  if (t.nm * COMFORT >= need) return { text: `${t.nm} N·m, just enough`, level: '' };
   return t.nm > need ? { text: `${t.nm} N·m, works hard`, level: '' } : { text: `${t.nm} N·m, too weak`, level: 'poor' };
 }
 

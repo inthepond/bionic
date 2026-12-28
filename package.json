@@ -26,6 +26,8 @@
     "e2e": "tsx harness/e2e/run.ts",
     "catalog:check": "tsx harness/validateCatalog.ts",
     "catalog:import:dynamixel": "tsx harness/importDynamixel.ts",
+    "film": "tsx harness/film.ts",
+    "brand": "tsx harness/tools/brand.ts",
     "ascii": "tsx harness/tools/asciiRobots.ts",
     "test:host": "tsx harness/host.ts",
     "host:tools": "tsx harness/tools/mcpTools.ts",

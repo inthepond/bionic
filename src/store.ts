@@ -156,6 +156,24 @@ let projectAssets: Record<string, Uint8Array> = {};
 let worker: Worker | null = null;
 let bootPromise: Promise<void> | null = null; // single-flight: StrictMode mounts effects twice
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Typed but not on disk yet. File writes can't finish while a page closes, so a copy is left in localStorage for the next visit. */
+const unsaved = new Map<string, string>();
+addEventListener('pagehide', () => {
+  if (unsaved.size > 0) prefs.set('unsaved', JSON.stringify([...unsaved]));
+});
+/** Something newer is about to be written to this file. */
+function dropEdit(path: string): void {
+  clearTimeout(saveTimers.get(path));
+  saveTimers.delete(path);
+  unsaved.delete(path);
+}
+async function saveEdit(path: string): Promise<void> {
+  const content = unsaved.get(path);
+  if (content === undefined) return;
+  await projectStore?.write(path, content);
+  if (unsaved.get(path) === content) unsaved.delete(path);
+  if (unsaved.size === 0) prefs.set('unsaved', null);
+}
 
 let rpcSeq = 1;
 const pendingRpcs = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -204,7 +222,7 @@ export const useAppStore = create<AppState>((set, get) => {
           frameRef.xmat = null;
           frameRef.time = 0;
           frameRef.tick = 0;
-          set({ info: msg.info, scene: msg.scene, simStatus: 'paused', simError: null, summary: null });
+          set({ info: msg.info, scene: msg.scene, simStatus: 'paused', simError: null, summary: tested?.what === testSource(get().files) ? tested.summary : null });
           pendingInit?.resolve(msg.info);
           pendingInit = null;
           if (autoStartOnReady) sendToWorker({ type: 'start' });
@@ -253,9 +271,18 @@ export const useAppStore = create<AppState>((set, get) => {
     return worker;
   }
 
+  /** The longest run so far of exactly this robot and script. */
+  let tested: { what: string; summary: TelemetrySummary } | null = null;
+  const testSource = (files: Record<string, string>): string => `${files['robot.xml']}\u0000${files[parseProjectConfig(files['project.json']).script]}`;
+
   async function refreshSummary(): Promise<void> {
     try {
       const { summary } = await rpc<{ summary: TelemetrySummary | null }>({ type: 'getTelemetry', query: {} as TelemetryQuery });
+      if (!summary) return;
+      // Restarting the same robot shouldn't unsay what a longer run of it showed.
+      const what = testSource(get().files);
+      if (tested?.what === what && tested.summary.duration > summary.duration) return;
+      tested = { what, summary };
       set({ summary });
     } catch {
       // the sim was rebuilt in between
@@ -314,6 +341,7 @@ export const useAppStore = create<AppState>((set, get) => {
   }
 
   async function persistFile(path: string, content: string): Promise<void> {
+    dropEdit(path);
     set((s) => ({ files: { ...s.files, [path]: content } }));
     await projectStore?.write(path, content);
   }
@@ -322,11 +350,7 @@ export const useAppStore = create<AppState>((set, get) => {
   async function writeProject(files: Record<string, string | null>, assets: Record<string, Uint8Array | null> = {}): Promise<void> {
     const nextFiles = { ...get().files };
     for (const [path, content] of Object.entries(files)) {
-      const pending = saveTimers.get(path);
-      if (pending) {
-        clearTimeout(pending);
-        saveTimers.delete(path);
-      }
+      dropEdit(path);
       if (content === null) delete nextFiles[path];
       else nextFiles[path] = content;
     }
@@ -507,11 +531,11 @@ export const useAppStore = create<AppState>((set, get) => {
     } finally {
       remoteAt = Date.now();
       set({ agentBusy: false });
-      // Leave the robot moving once the app has gone quiet for a moment.
+      // Keep the robot moving while the app thinks about its next step.
       remoteDone = setTimeout(() => {
-        set({ remote: null });
         if (!get().agentBusy) settle();
-      }, 2500);
+        remoteDone = setTimeout(() => set({ remote: null }), 5000);
+      }, 400);
     }
   }
 
@@ -559,6 +583,8 @@ export const useAppStore = create<AppState>((set, get) => {
           projectStore = opened.store;
           set({ storeKind: opened.kind });
           await projectStore.ensureSeeded(TEMPLATE_FILES);
+          for (const [path, content] of JSON.parse(prefs.get('unsaved') ?? '[]') as [string, string][]) await projectStore.write(path, content);
+          prefs.set('unsaved', null);
           const files: Record<string, string> = {};
           const assets: Record<string, Uint8Array> = {};
           for (const path of await projectStore.list()) {
@@ -603,13 +629,13 @@ export const useAppStore = create<AppState>((set, get) => {
 
     updateFile(path, content) {
       set((s) => ({ files: { ...s.files, [path]: content } }));
-      const pending = saveTimers.get(path);
-      if (pending) clearTimeout(pending);
+      dropEdit(path);
+      unsaved.set(path, content);
       saveTimers.set(
         path,
         setTimeout(() => {
           saveTimers.delete(path);
-          void projectStore?.write(path, content);
+          void saveEdit(path);
         }, 400),
       );
     },
