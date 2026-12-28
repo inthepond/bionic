@@ -4,7 +4,11 @@ The AI-native IDE for robotic engineering: a browser IDE where people build robo
 
 **Read `DESIGN.md` before making architectural decisions.** It is the canonical architecture document, synthesized July 2026 from a multi-agent research pass with every load-bearing claim verified against primary sources. This file is the working guide; DESIGN.md is the constitution.
 
+**The parts list is the centre of the product.** Every physical piece of the robot, bought or printed, is a slot on it. A piece nobody sells is designed here, on its own, and saved for printing. Bionic must stay useful with no API key.
+
 ## Status
+
+- December 2026, the parts-first rebuild. Start from a sentence with no key (`core/agent/guide.ts`, rules rather than a model, and it says so). Four robot families (`core/robots/generate.ts`). Parts you make (`core/design`): a part script runs in QuickJS, returns a JSON tree of solids, Manifold turns it into a mesh, and the mesh goes to the physics, the viewport and 3MF/STL. Slots and checks (`core/bom`). Build pack, project zip and replay import (`core/pack`, `store.openFromDisk`). Replay import, Python highlighting and a phone layout came with it.
 
 - July 2026: project renamed from `bionic-dash` to `bionic`; old dashboard code deleted (clean slate).
 - Phase 1 shipped: deterministic lockstep loop (MuJoCo WASM + QuickJS sandbox in one worker), four-panel IDE, OPFS project store, Node determinism harness with golden hash. Browser and Node verified bit-identical.
@@ -18,7 +22,7 @@ The AI-native IDE for robotic engineering: a browser IDE where people build robo
 - Phase 7 shipped: Menagerie import. `trs_so_arm100` vendored under `src/assets/robots/` (Apache-2.0, pinned commit in SOURCE.json); engine compiles MJCF through a MuJoCo VFS when binary assets exist; viewport renders real mesh geometry (group-3 collision geoms hidden); OPFS store handles nested paths + binary; toolbar "Load robot" writes files + meshes (checkpointed, undoable).
 - Phase 8 shipped: Pyodide script tier (pinned 314.0.2). `project.json "script": "main.control.py"` runs Python under Pyodide in the same lockstep worker via a common `ControlRuntime` interface; seeded random/os.urandom, sim-time clocks, PYTHONHASHSEED=0, per-run namespace isolation. Pyodide runtime files are copied to `/pyodide/` by vite config (gitignored) and imported at runtime through a Function-wrapped import. The harness runs both tiers against goldens; the Python template reproduces the JS checksum exactly.
 - Browser E2E suite checked in (`harness/e2e/`, `npm run e2e`): playwright-core drives installed Chrome against a Vite dev server; the Anthropic API is the only mock (scripted SSE via `page.route`, zero tokens). Six tests: boot/OPFS persistence, streaming agent turn (its run_sim tool result must equal the Node golden hash — a browser-vs-Node determinism check), checkpoint restore, replay export verified bit-for-bit by `harness/replay.ts`, SO-ARM100 Menagerie load (mesh replay round-trip included), and Python-tier hash-trail equality with the JS tier. Tests read app state through `window.__bionicStore`, a dev-only handle exposed in `main.tsx`.
-- Next: replay import/viewing (load a .replay.json back into the IDE; replay URLs), per-tick CPU budget + js-bridge lockdown for the py tier, python syntax highlighting, snapshotting mid-run sim state into replays (qacc_warmstart in checksums), URDF import.
+- Next: see ROADMAP.md. Older open items: replay URLs, per-tick CPU budget and js-bridge lockdown for the py tier, qacc_warmstart in checksums, URDF import.
 
 ## Platform decision: browser, no desktop shell
 
@@ -38,8 +42,10 @@ If a desktop shell is ever needed (native ROS builds, serial beyond Chromium): p
 4. **Determinism contract** (violations are bugs, enforced by checksum tests): fixed dt never frame-scaled; engine and script-runtime versions pinned in the project lockfile; sandbox sees only sim time and a seeded PRNG (`Math.random`/`Date.now`/`performance.now` frozen); replay = model hash + initial state snapshot + seed + ordered event log; state checksums (including `qacc_warmstart`) in CI.
 5. **`Observation`/`Action` are named feature dicts generated from the component tree** (LeRobot semantics: `get_observation()`/`send_action()`), so sim-to-real is a `RobotBackend` swap, not a rewrite.
 6. **Everything authored is human-diffable text.** Binary files only as derived assets (meshes, textures) with a text sidecar recording their source. Project store is OPFS behind a pluggable fs interface; git is the sync/collab layer.
-7. **The agent gets exactly five tools**: `edit_file`, `edit_robot_model` (schema-validated structured patch, never free text), `run_sim(seed, ...)`, `read_telemetry`, `query_robot`. Pluggable LLM backends; BYOK browser-direct (Anthropic/Gemini); checkpoints snapshot code + robot model + sim state together.
-8. **License: Apache-2.0 + DCO, forever, for the core.** Monetizable server components go in a separate clearly-bounded directory later. No GPL dependencies in the core; verify licenses of vendored robot models per directory at ingest.
+7. **The agent and the built-in guide share one set of tools** (`core/agent/tools.ts`): the original five (`edit_file`, `edit_robot_model`, `run_sim`, `read_telemetry`, `query_robot`), `save_part`, and five for robots and parts (`create_robot`, `choose_part`, `design_part`, `set_sourcing`, `check_robot`). The guide has no private powers: if it can do something, so can the agent. Pluggable LLM backends; BYOK browser-direct (Anthropic/Gemini); checkpoints snapshot code + robot model + sim state together.
+8. **Parts are code.** `design.<id>.js` plus `design.<id>.json` is the source; `assets/made_<id>.stl` is derived and rebuilt. `core/project/ops.ts` is the only place that changes parts and physics together, so the list, the robot and the prints cannot drift apart.
+9. **The physics follows the parts.** Choosing a motor sets its joint's torque limit and weight from the catalog record, and reshapes the printed parts around it.
+10. **License: Apache-2.0 + DCO, forever, for the core.** Monetizable server components go in a separate clearly-bounded directory later. No GPL dependencies in the core; verify licenses of vendored robot models per directory at ingest.
 
 ## Planned layout
 
@@ -82,6 +88,8 @@ npm run dev              # IDE at http://localhost:5173 (Chromium recommended)
 npm run build            # tsc -b + vite production build
 npm run determinism      # headless Node run of the same engine; verifies harness/golden.json
 npm run determinism -- --update   # re-golden after an INTENTIONAL determinism-relevant change
+npm run test:parts       # shapes, print files, slots, checks, all four families (--update to re-golden)
+npm run ascii            # re-films the start screen's text robots after changing a family
 npm run catalog:check    # validates every src/catalog/parts/*.json record
 npm run catalog:import:dynamixel   # regenerate Dynamixel X-series records from the vendor data file
 npm run e2e              # browser E2E suite (installed Chrome, mocked Anthropic API, zero tokens)
@@ -105,6 +113,17 @@ hashes for the template arm (e.g. tick 130 → `17827378364a4c54` in both). Gotc
 - Vite's dep optimizer discovers `pyodide` on the first Python-tier run and force-reloads the
   page mid-session (dev only, breaks the running sim and any un-debounced file writes) — it is
   pinned in `optimizeDeps.exclude` alongside the emscripten packages; keep it there.
+
+More gotchas, December 2026:
+
+- Slicer facts behind the wording in the studio: `supportNeed` thresholds and the weight estimate were compared with PrusaSlicer 2.7 on all 14 starter parts. Redo that when changing `printTurn` or the mass estimate.
+- Effort is the average over one control tick (20 ms). Per-step peaks are contact spikes and would condemn every motor.
+- Robots start from rest and ease into motion. A script that jumps to its first target saturates the motors and fails its own check.
+- `base: './'` in the vite config: the app must run from any folder (GitHub Pages, a claude.ai page). Never write an absolute asset path.
+- Browser storage can be missing. `core/fs/stores.ts` falls back from OPFS to IndexedDB to memory; read preferences through `prefs`.
+- `claudeHost.ts` only does something when the app is published as a claude.ai page with the `sample` capability. Everywhere else it resolves to null.
+
+The look: Build is the surface (bone and pale water), Code is deep water (`data-depth="deep"`). Colour shows state, never a score: rust is undecided, teal is made, slate is bought. Parts are drawn as text from their real geometry. Fraunces for names, Schibsted Grotesk for reading, Spline Sans Mono for values. Copy is plain, short, and has no em dashes.
 
 Catalog rules: every spec value in `src/catalog/parts/*.json` must be verifiable against the
 record's `sources`, with a `provenance` line saying when/against what it was verified. Sparse

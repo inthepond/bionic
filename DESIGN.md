@@ -72,6 +72,8 @@ The lesson from ROS/Gazebo (not deterministic by default; PX4 had to bolt on "lo
 
 ### 3.5 Component tree and parts database
 
+> **December 2026:** the parts list is now the centre of the product, not a side panel. Each body, motor, sensor, controller and supply is a slot with a state (open, buy, can't get, make, have), and parts drive the sim as described below: a motor's stall torque and mass from its record become the joint's limits. See `src/core/bom`.
+
 No single source of truth exists — this is an open niche (LeRobotDepot is unstructured markdown; servodatabase is structured but hobby-servo-only; none is parametric or sim-aware). **Nobody has built the structured, parametric, sim-aware component database; it's a moat if we do.** Federate four source types:
 
 1. **Open robot BOMs as ground truth**: SO-ARM100/SO-101 (Apache-2.0, ~$122 arm, Feetech STS3215-based — the LeRobot standard), Berkeley Humanoid Lite (MIT/CC-BY-SA, itemized $4,312 BOM, ships URDF/MJCF/USD), Stanford Pupper v3 (~$1,000), Open Dynamic Robot Initiative (BSD-3), archived K-Bot (hardware CERN-OHL-S, software **GPLv3** — reference, don't vendor). ~200–400 battle-tested parts across every facet.
@@ -87,6 +89,8 @@ No single source of truth exists — this is an open niche (LeRobotDepot is unst
 - Ecosystem tiers for recommendations: entry (STS3215 ~$15, ESP32/RPi, AS5600, OAK-D Lite), mid (Dynamixel X, moteus, RPi 5/Orin Nano Super, Livox Mid-360, RealSense D4xx), high (QDD actuators, Jetson AGX Thor, tactile).
 
 ### 3.6 Structure and custom geometry
+
+> **December 2026, shipped:** code-CAD on Manifold rather than OCCT. A part script (QuickJS, same sandbox as control scripts) returns a tree of solids, Manifold builds the mesh, and named parameters become sliders. That is the CADAM pattern below, at 230 KB gzipped instead of OCCT's many megabytes. What it gives up: true fillets and STEP. OCCT stays the plan for those, behind the same `source` slot.
 
 Four-slot part record for "structure" components, decided now so v1 primitives, v2 code-CAD, and v3 text-to-CAD fill the same slots without a rewrite:
 
@@ -106,7 +110,8 @@ Four-slot part record for "structure" components, decided now so v1 primitives, 
 The research confirms the gap: robotics agents (ROSA, RAI) operate robots but don't write code; coding agents (Cline, OpenHands, aider) write code but know nothing of sims. **Nothing combines coding-agent file editing with deterministic robot simulation — that's the defensible territory.**
 
 - **Spine: OpenHands-style event stream.** Every action (edit, sim run) and observation (diff, telemetry frame, validation error) is a typed event over websocket/in-page bus. Chat, file tree, component tree, and viewport consume one stream; sessions are replayable — reinforcing the determinism story.
-- **Exactly five tools**, all returning structured observations:
+- **December 2026:** the tool list grew from five to eleven, and a keyless built-in guide uses the same ones. The reason for "exactly five" (the tree and the sim must not desync) still holds: every tool that touches parts goes through `src/core/project/ops.ts`.
+- **Exactly five tools** (original decision), all returning structured observations:
   1. `edit_file` — aider-style search/replace or unified diff, per-model fallbacks
   2. `edit_robot_model` — **schema-validated structured patch** against MJCF/manifest, never free text, so the component tree and sim can't desync
   3. `run_sim(seed, duration, script)` — deterministic given seed + script + model hash
@@ -143,6 +148,8 @@ The existing app (~1,800 lines) is a wearable-telemetry dashboard; the architect
 Recommendation: start a fresh `app/` (or fresh repo layout) rather than refactoring — keep the old dashboard in a branch for reference.
 
 ## 5. Roadmap — ship the deterministic loop first
+
+> The current roadmap is [ROADMAP.md](ROADMAP.md). This section is the original July 2026 plan.
 
 Genesis's unshipped generative layer is the anti-pattern. Narrow scope first, agent second, generation third.
 

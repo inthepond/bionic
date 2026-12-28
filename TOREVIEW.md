@@ -1,5 +1,21 @@
 # TOREVIEW
 
+## Parts-first rebuild, 29 December 2026
+
+Decisions made while you were asleep. Delete each one as you settle it.
+
+1. **Horn screw circle and shaft position are guesses.** About 14 mm and 12 mm for the STS3215, scaled for other motors. No source I trusted gives them. The app, the build pack and the README all say to measure first.
+2. **The STS3215 price ($15) may be low.** I left the record alone. Shops I found list it higher.
+3. **Four robot families are generated, not drawn.** Nobody has built one.
+4. **The start screen comes first.** Returning visitors go straight to their robot; the old four-panel view is now "Code".
+5. **The old intro GIF is replaced** with a recording of the new flow, because it showed a screen that no longer exists. The Remotion project under `media/` was not in the repo.
+6. **No free AI yet.** It needs a server, a key and a spending limit, which are yours to decide.
+7. **Default model is still `claude-opus-4-8`.** Newer ones exist. I did not switch because the agent was only tested against the mocked API.
+8. **Two GitHub workflows.** `ci` runs on push. `pages` publishes the app and only runs when you press the button.
+9. **`design.<id>.*` files now appear in the project.** Old projects open unchanged; their manifest is upgraded when it is next saved.
+
+# Earlier notes
+
 Assumptions, interpretation calls, and open questions from the autonomous
 build run of 2026-07-09 (phases 2.1 and 4 through 8, commits `a55311a` ..
 `22358be`). Review and delete/resolve items as you go.
