@@ -6,7 +6,7 @@ The aim: anyone can go from an idea to a robot on their desk, and the parts list
 
 | Step | Today | Missing |
 |---|---|---|
-| **Describe it** | Four robot types from plain words, no key. Anything else through an AI agent with your own key. | An AI trial that needs no key |
+| **Describe it** | Four robot types from plain words. Anything else on a ChatGPT or Claude plan you already have. | A try-out for people with no plan |
 | **See it move** | Deterministic simulation, checked by hash | Better walking, tasks to try the robot on |
 | **Source it** | 52 real parts with sources, 6 with prices | Live prices and stock, more makers |
 | **Make it** | Any piece as an editable part, 3MF and STL | STEP files, stress check, prints that need less support |
@@ -17,11 +17,13 @@ The aim: anyone can go from an idea to a robot on their desk, and the parts list
 ## Next, in order
 
 1. **Build one.** Print the desk arm, bolt in real STS3215 motors, and correct the horn screw circle and shaft position in the templates. Until this is done the files are unproven.
-2. **A link to try.** Turn on GitHub Pages and run the `pages` workflow.
-3. **AI without a key.** A small proxy with a daily limit per visitor. Needs an owner for the bill.
-4. **Real motors.** Web Serial to a Feetech bus: read positions, then send the same `control(t, obs)` output the simulation gets.
-5. **Assembly steps and a screw list,** generated from the same files, added to the build pack.
-6. **Prices and stock.** One adapter per shop, each price stamped with its date. No price beats a stale one.
+2. **A real sign-in.** Try *Continue with ChatGPT* and the Claude Desktop extension with real accounts. Both are built to the published rules and tested against stand-ins only.
+3. **Shorter installs.** Publish to npm so `npx @inthepond/bionic` starts at once, and attach `bionic.mcpb` to a GitHub release.
+4. **Claude on the web and phone, nothing to install.** Bionic already works as a page on claude.ai, where each visitor uses their own Claude plan. It needs sharing. A hosted connector is the next step after that, and needs a server.
+5. **A link to try.** Turn on GitHub Pages and run the `pages` workflow. Plans can't be used from a plain web page, so this one has the guide only.
+6. **Real motors.** Web Serial to a Feetech bus: read positions, then send the same `control(t, obs)` output the simulation gets.
+7. **Assembly steps and a screw list,** generated from the same files, added to the build pack.
+8. **Prices and stock.** One adapter per shop, each price stamped with its date. No price beats a stale one.
 
 ## Later
 

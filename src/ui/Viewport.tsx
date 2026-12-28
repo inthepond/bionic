@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { GeomMeta } from '../core/sim/engine';
-import { frameRef, useAppStore } from '../store';
+import { frameRef, useAppStore, viewRef } from '../store';
 import { auraStops } from './PartsPanel';
 import { useRobotModel } from './slotModel';
 
@@ -265,6 +265,32 @@ function CameraRig({ scene, light }: { scene: GeomMeta[] | null; light: React.Re
   return null;
 }
 
+/** Lets an AI app look at the robot: draws a frame now, even in a background tab, and hands it over. */
+function Snapshot() {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    viewRef.capture = () => {
+      const { gl, size, advance } = get();
+      if (size.width < 50 || size.height < 50 || !frameRef.xpos || !useAppStore.getState().scene) return null;
+      advance(performance.now());
+      const scale = Math.min(1, 900 / gl.domElement.width);
+      const flat = document.createElement('canvas');
+      flat.width = Math.round(gl.domElement.width * scale);
+      flat.height = Math.round(gl.domElement.height * scale);
+      const pen = flat.getContext('2d');
+      if (!pen) return null;
+      pen.fillStyle = '#d9e4db';
+      pen.fillRect(0, 0, flat.width, flat.height);
+      pen.drawImage(gl.domElement, 0, 0, flat.width, flat.height);
+      return flat.toDataURL('image/jpeg', 0.86);
+    };
+    return () => {
+      viewRef.capture = null;
+    };
+  }, [get]);
+  return null;
+}
+
 export function Viewport({ hidden = false }: { hidden?: boolean }) {
   const scene = useAppStore((s) => s.scene);
   const view = useAppStore((s) => s.view);
@@ -297,6 +323,7 @@ export function Viewport({ hidden = false }: { hidden?: boolean }) {
         />
         <OrbitControls makeDefault enableDamping={false} minDistance={0.12} maxDistance={4} maxPolarAngle={Math.PI * 0.52} />
         <CameraRig scene={scene} light={light} />
+        <Snapshot />
       </Canvas>
     </div>
   );

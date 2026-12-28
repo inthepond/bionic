@@ -5,3 +5,4 @@ dist
 public/pyodide/
 # local promo/media assets (remotion intro GIF and its project) — not part of the project
 media/
+release

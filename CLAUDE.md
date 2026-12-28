@@ -22,7 +22,15 @@ The AI-native IDE for robotic engineering: a browser IDE where people build robo
 - Phase 7 shipped: Menagerie import. `trs_so_arm100` vendored under `src/assets/robots/` (Apache-2.0, pinned commit in SOURCE.json); engine compiles MJCF through a MuJoCo VFS when binary assets exist; viewport renders real mesh geometry (group-3 collision geoms hidden); OPFS store handles nested paths + binary; toolbar "Load robot" writes files + meshes (checkpointed, undoable).
 - Phase 8 shipped: Pyodide script tier (pinned 314.0.2). `project.json "script": "main.control.py"` runs Python under Pyodide in the same lockstep worker via a common `ControlRuntime` interface; seeded random/os.urandom, sim-time clocks, PYTHONHASHSEED=0, per-run namespace isolation. Pyodide runtime files are copied to `/pyodide/` by vite config (gitignored) and imported at runtime through a Function-wrapped import. The harness runs both tiers against goldens; the Python template reproduces the JS checksum exactly.
 - Browser E2E suite checked in (`harness/e2e/`, `npm run e2e`): playwright-core drives installed Chrome against a Vite dev server; the Anthropic API is the only mock (scripted SSE via `page.route`, zero tokens). Six tests: boot/OPFS persistence, streaming agent turn (its run_sim tool result must equal the Node golden hash — a browser-vs-Node determinism check), checkpoint restore, replay export verified bit-for-bit by `harness/replay.ts`, SO-ARM100 Menagerie load (mesh replay round-trip included), and Python-tier hash-trail equality with the JS tier. Tests read app state through `window.__bionicStore`, a dev-only handle exposed in `main.tsx`.
+- December 2026, plans instead of keys. `host/` is a dependency-free Node server on 127.0.0.1 that serves the built app and does two jobs. (1) `chatgpt.mjs`: OpenAI's "Sign in with ChatGPT" open-source flow, tokens in `~/.bionic`, requests proxied so the page never sees them; the loop is `core/agent/chatgpt.ts`. (2) `mcp.mjs`: an MCP server over stdio; calls travel to the open window over server-sent events and run there through `core/agent/remote.ts`, so the user watches the change happen. `bin/bionic.mjs` starts either. `npm run mcpb` packs the Claude Desktop extension.
 - Next: see ROADMAP.md. Older open items: replay URLs, per-tick CPU budget and js-bridge lockdown for the py tier, qacc_warmstart in checksums, URDF import.
+
+## Rules about AI plans (checked December 2026)
+
+- **Never add "sign in with Claude".** Anthropic does not permit third-party apps to offer Claude.ai login or to route requests through Free, Pro or Max credentials (code.claude.com/docs/en/legal-and-compliance). Claude plans are used by letting the user's own Claude app call Bionic over MCP. Don't start their Claude Code from inside Bionic either.
+- **ChatGPT plans work only from the local host.** The flow is for open-source and locally run apps, needs a 127.0.0.1 callback, and forbids keeping tokens in the browser. A hosted Bionic would have to apply to OpenAI.
+- Their wording is fixed: the button says "Continue with ChatGPT", requests show "Using ChatGPT plan", and limits link to "Manage usage".
+- Requests need `store: false`, `stream: true`, `input` as a list, and only `response.completed` counts as success.
 
 ## Platform decision: browser, no desktop shell
 
@@ -89,6 +97,9 @@ npm run build            # tsc -b + vite production build
 npm run determinism      # headless Node run of the same engine; verifies harness/golden.json
 npm run determinism -- --update   # re-golden after an INTENTIONAL determinism-relevant change
 npm run test:parts       # shapes, print files, slots, checks, all four families (--update to re-golden)
+npm run test:host        # after a build: ChatGPT sign-in and MCP end to end, with stand-ins
+npm run host:tools       # rewrites host/tools.json after changing a tool
+npm run mcpb             # packs release/bionic.mcpb for Claude Desktop
 npm run ascii            # re-films the start screen's text robots after changing a family
 npm run catalog:check    # validates every src/catalog/parts/*.json record
 npm run catalog:import:dynamixel   # regenerate Dynamixel X-series records from the vendor data file

@@ -2,7 +2,7 @@
 
 **Describe a robot. Get a working simulation, a list of parts to buy, and files to print the rest.**
 
-Runs in the browser. No account and no API key.
+Runs on your computer, in your browser. No API key. Bring your ChatGPT or Claude plan if you want an AI to do the work.
 
 ![A sentence becomes a walking robot, its motor goes out of stock, and the printed parts reshape around the replacement](.github/bionic.gif)
 
@@ -20,18 +20,30 @@ Runs in the browser. No account and no API key.
 ## Run it
 
 ```sh
-npm install
-npm run dev      # open the printed URL
+npx -y github:inthepond/bionic
 ```
 
-## Who answers when you ask for a change?
+It opens in your browser. The first run takes a minute or two to build. From a clone: `npm install`, then `npm start`.
 
-| | Needs | Understands |
+## Use the AI plan you already have
+
+The built-in guide needs nothing and knows a short list of requests: build, resize, speed up, swap a motor, change material, check, cost. It is not an AI and says so. For anything else, bring the AI you already pay for. No API key.
+
+| You have | Do this once | Then |
 |---|---|---|
-| **Built-in guide** (default) | nothing | A short list of requests: build, resize, speed up, swap a motor, change material, check, cost. It is not an AI and says so. |
-| **An AI agent** | your own Anthropic API key, kept in your browser | Anything. It writes part scripts, edits the robot and the control code, runs the simulation and reads the results. |
+| **ChatGPT** Plus or Pro | In Bionic, choose *Your ChatGPT plan* and press *Continue with ChatGPT* | Ask in Bionic |
+| **Claude** on a Mac or PC | Open `bionic.mcpb` in Claude Desktop and press *Install* | Ask in Claude, watch the Bionic window |
+| **Claude Code** | `claude mcp add --scope user bionic -- npx -y github:inthepond/bionic mcp` | Ask in Claude Code, watch the window |
+| **Codex** or another app that speaks MCP | `codex mcp add bionic -- npx -y github:inthepond/bionic mcp` | Ask there, watch the window |
+| An Anthropic **API key** | In Bionic, choose *An Anthropic API key* | Ask in Bionic, pay per use |
 
-Both use the same tools, so every number they report was measured in the simulation a moment earlier.
+Why two directions? OpenAI lets open-source apps on your own computer use a ChatGPT plan, so that works inside Bionic. Anthropic does not let other apps sign in with a Claude plan, so Claude calls Bionic instead.
+
+Make `bionic.mcpb` with `npm run build && npm run mcpb`. It lands in `release/`.
+
+**What stays private.** Bionic listens on your own computer only. Your ChatGPT sign-in is stored in `~/.bionic`, readable by you alone, and the page never sees it. Bionic never sees your Claude account.
+
+Whoever answers uses the same tools, so every number they report was measured in the simulation a moment earlier. One Undo takes back a whole session of changes.
 
 ## Under the surface
 
@@ -76,6 +88,7 @@ npm run determinism     # physics and scripts: same hash as last time?
 npm run test:parts      # shapes, print files, parts lists, all four robots
 npm run catalog:check   # every part record against its schema
 npm run e2e             # the real app in Chrome, no tokens spent
+npm run build && npm run test:host   # ChatGPT sign-in and MCP, against stand-ins
 ```
 
 What comes next is in [ROADMAP.md](ROADMAP.md), how it is built is in [DESIGN.md](DESIGN.md). Adding a part to the catalog is one JSON file with its sources: see `src/catalog/parts/`.

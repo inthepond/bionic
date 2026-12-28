@@ -1,0 +1,499 @@
+{
+  "instructions": "Bionic is a robot design tool open in a browser window on this computer. The user watches that window while you work: every tool here changes or reads the robot they are looking at. Call open_bionic first. It returns the file formats, the part-design API and the current robot. For \"a robot dog\", \"an arm\" and the like, start with create_robot, then adapt it. If a part is out of stock or was never made, use set_sourcing, then choose_part or design_part. After a change, run check_robot and report what did not pass. Say something works only if a run showed it. Bionic has no live stock or price data. Everything can be undone in the window.",
+  "tools": [
+    {
+      "name": "open_bionic",
+      "title": "Open bionic",
+      "description": "Call this first. Opens the Bionic window on this computer if it is closed, and returns how Bionic works, the rules for robot and part files, and the robot that is open now.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Open bionic",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "look_at_robot",
+      "title": "Look at robot",
+      "description": "Returns a picture of the robot as it stands in the Bionic window. Use it to judge how something looks; use check_robot and read_telemetry to judge whether it works.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Look at robot",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "edit_file",
+      "title": "Edit file",
+      "description": "Edit or create a project file (control scripts, project.json). NOT for robot.xml — use edit_robot_model for that. Provide either `content` to write the whole file, or `old_string`+`new_string` for an exact single-occurrence replacement. Edits do not affect the running sim until run_sim is called.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path, e.g. main.control.js"
+          },
+          "content": {
+            "type": "string",
+            "description": "Full new file content (mutually exclusive with old_string)"
+          },
+          "old_string": {
+            "type": "string",
+            "description": "Exact text to replace; must occur exactly once"
+          },
+          "new_string": {
+            "type": "string",
+            "description": "Replacement text"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "title": "Edit file",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "edit_robot_model",
+      "title": "Edit robot model",
+      "description": "Edit robot.xml (the MJCF robot description). The edit is validated by compiling it in MuJoCo before it is committed; invalid MJCF is rejected with the compiler error and nothing changes. Provide either `mjcf` (full replacement) or `old_string`+`new_string` (exact single-occurrence replacement). Name every body, joint, geom, actuator, and sensor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mjcf": {
+            "type": "string",
+            "description": "Full new MJCF document"
+          },
+          "old_string": {
+            "type": "string",
+            "description": "Exact text to replace; must occur exactly once"
+          },
+          "new_string": {
+            "type": "string",
+            "description": "Replacement text"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "title": "Edit robot model",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "run_sim",
+      "title": "Run sim",
+      "description": "Rebuild the simulation from the current files (deterministic: fixed seed from project.json) and run it for the given number of simulated seconds. Returns the final state checksum, a telemetry summary (per-joint min/max/final), and any script error. The 3D viewport shows the run. Always call this after editing to verify behavior.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "description": "Simulated seconds to run (0.1 to 120)"
+          }
+        },
+        "required": [
+          "seconds"
+        ]
+      },
+      "annotations": {
+        "title": "Run sim",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "read_telemetry",
+      "title": "Read telemetry",
+      "description": "Query the recorded trace of the most recent run. With no arguments returns the summary. Pass `signals` for time series: joint names (e.g. \"elbow\"), sensor names, or actuator commands prefixed \"ctrl:\" (e.g. \"ctrl:elbow\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 12 names: joints, sensors, \"ctrl:<actuator>\", \"effort:<actuator>\" (N.m), \"pos:<free body>.x|y|z\" (metres)"
+          },
+          "start_t": {
+            "type": "number",
+            "description": "Window start in simulated seconds"
+          },
+          "end_t": {
+            "type": "number",
+            "description": "Window end in simulated seconds"
+          },
+          "max_points": {
+            "type": "number",
+            "description": "Max points per series (default 50, max 500)"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "title": "Read telemetry",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "query_robot",
+      "title": "Query robot",
+      "description": "Introspect the loaded robot: joints (with addresses), actuators (with ctrl ranges), sensors, timestep, project files, the part assignments from robot.manifest.json, and the parts catalog (built-in plus this project's custom records).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "annotations": {
+        "title": "Query robot",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "save_part",
+      "title": "Save part",
+      "description": "Add a real-world part to this project's catalog as part.<id>.json (or update an existing one). The record is validated against the catalog contract before it is written. Integrity rules: every spec value must come from a source you actually read in this conversation (use web_search; prefer vendor pages and datasheets), listed in `sources`; `provenance` must say when and against what you verified; omit `priceUsd` unless a source states it. A sparse record is correct — a plausible-but-unverified number is a bug.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object",
+            "description": "The full part record",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "kebab-case identifier, e.g. \"dynamixel-xl430-w250\""
+              },
+              "name": {
+                "type": "string"
+              },
+              "manufacturer": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "actuation",
+                  "sensing",
+                  "compute",
+                  "power",
+                  "end-effector"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "smart-servo",
+                  "bldc-driver",
+                  "encoder",
+                  "imu",
+                  "lidar-2d",
+                  "lidar-3d",
+                  "depth-camera",
+                  "camera",
+                  "mcu",
+                  "sbc",
+                  "ai-edge",
+                  "regulator",
+                  "psu",
+                  "gripper"
+                ]
+              },
+              "summary": {
+                "type": "string",
+                "description": "One sentence: what it is and why you would pick it"
+              },
+              "specs": {
+                "type": "object",
+                "description": "Flat map of verified spec lines; include units and measurement conditions",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "interfaces": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "priceUsd": {
+                "type": "number"
+              },
+              "priceNote": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "url"
+                  ]
+                }
+              },
+              "provenance": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "manufacturer",
+              "category",
+              "kind",
+              "summary",
+              "specs",
+              "interfaces",
+              "sources",
+              "provenance"
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "annotations": {
+        "title": "Save part",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_robot",
+      "title": "Create robot",
+      "description": "Replace the current robot with a complete one from a family: physics model, control script, parts to buy and printable parts. Families and their parameters: arm (reach 320-520, gripper 0-1); walker (leg 140-230, length 180-300, width 92-160); rover (length 140-320, width 100-220, wheel 56-150, pairs 1-2); head (width 64-150, height 44-110). Use it as the starting point whenever one of the families is close to what the user described, then adapt the result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "enum": [
+              "arm",
+              "walker",
+              "rover",
+              "head"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Millimetres unless the name says otherwise"
+          },
+          "motor": {
+            "type": "string",
+            "description": "Catalog id of the motor to shape the parts around"
+          }
+        },
+        "required": [
+          "family"
+        ]
+      },
+      "annotations": {
+        "title": "Create robot",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "choose_part",
+      "title": "Choose part",
+      "description": "Buy a slot from the catalog, or clear it with part_id null. Slots are listed by check_robot. For motors this also caps the simulated torque at the datasheet value and reshapes the printed parts that touch the motor. Set all_matching to swap every slot that uses the same part.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "description": "e.g. \"actuator:elbow\" or \"power:main\""
+          },
+          "part_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "all_matching": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slot",
+          "part_id"
+        ]
+      },
+      "annotations": {
+        "title": "Choose part",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "design_part",
+      "title": "Design part",
+      "description": "Create or change a part that is made rather than bought. A part script defines `params` and `build(p, cad)` and returns a solid; units are millimetres. Start from a `template`, or pass a full `script`. Give `slot` to fit it to the robot (e.g. \"structure:forearm\"); leave it out for a part on its own. Returns size, mass, number of separate pieces (must be 1) and how much needs support.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Existing design to change; omit to create one"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "bracket",
+              "link",
+              "wheel",
+              "case",
+              "jaw",
+              "foot",
+              "blank",
+              "base",
+              "shoulder",
+              "palm",
+              "tip",
+              "thigh",
+              "chassis",
+              "head"
+            ]
+          },
+          "script": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "material": {
+            "type": "string",
+            "enum": [
+              "pla",
+              "petg",
+              "abs",
+              "tpu",
+              "resin",
+              "aluminium"
+            ]
+          },
+          "infill": {
+            "type": "number"
+          },
+          "wall": {
+            "type": "number"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "title": "Design part",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_sourcing",
+      "title": "Set sourcing",
+      "description": "Record what the user found out about a slot: \"unavailable\" (cannot be bought), \"have\" (on the desk), or null to clear.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "unavailable",
+              "have",
+              null
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "status"
+        ]
+      },
+      "annotations": {
+        "title": "Set sourcing",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "check_robot",
+      "title": "Check robot",
+      "description": "Run the robot and check it as something to build: every piece sourced, motors strong enough, voltages, print bed, staying upright. Also returns the parts list with each slot and its state. Call it before telling the user a robot is ready.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "description": "Simulated seconds to run first (default 8)"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "title": "Check robot",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

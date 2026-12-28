@@ -9,10 +9,11 @@ Decisions made while you were asleep. Delete each one as you settle it.
 3. **Four robot families are generated, not drawn.** Nobody has built one.
 4. **The start screen comes first.** Returning visitors go straight to their robot; the old four-panel view is now "Code".
 5. **The old intro GIF is replaced** with a recording of the new flow, because it showed a screen that no longer exists. The Remotion project under `media/` was not in the repo.
-6. **No free AI yet.** It needs a server, a key and a spending limit, which are yours to decide.
+6. **AI plans.** ChatGPT signs in inside Bionic (OpenAI's open-source flow, local only). Claude drives Bionic over MCP, because Anthropic does not allow other apps to sign in with a Claude plan. Neither has met a real account yet.
 7. **Default model is still `claude-opus-4-8`.** Newer ones exist. I did not switch because the agent was only tested against the mocked API.
 8. **Two GitHub workflows.** `ci` runs on push. `pages` publishes the app and only runs when you press the button.
-9. **`design.<id>.*` files now appear in the project.** Old projects open unchanged; their manifest is upgraded when it is next saved.
+9. **The package is now `@inthepond/bionic`** and still marked private. `bionic` on npm belongs to someone else, so never tell people to run `npx bionic`. Everything moved to devDependencies, because the started app is prebuilt and the host has none.
+10. **`design.<id>.*` files now appear in the project.** Old projects open unchanged; their manifest is upgraded when it is next saved.
 
 # Earlier notes
 

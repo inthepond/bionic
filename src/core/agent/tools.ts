@@ -311,7 +311,9 @@ export async function executeTool(
     }
 
     case 'query_robot': {
-      const { files, info } = ctx.getState();
+      const { files } = ctx.getState();
+      // A robot that was just built has not been loaded yet; describe that one, not the last.
+      const info = ctx.getState().info ?? (await ctx.initSim(false));
       return JSON.stringify({
         interface: info,
         features: info ? buildFeatures(info) : null,

@@ -58,7 +58,7 @@ export function resetConversation(): void {
   conversation = [];
 }
 
-function toolSummary(name: string, input: Record<string, unknown>): string {
+export function toolSummary(name: string, input: Record<string, unknown>): string {
   switch (name) {
     case 'edit_file':
       return String(input.path ?? '');

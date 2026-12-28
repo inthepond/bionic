@@ -13,6 +13,9 @@ import {
 import { runAgentTurn, abortAgentTurn, resetConversation, type AgentHost, type ChatItem } from './core/agent/agent';
 import { familyIn, runGuideTurn } from './core/agent/guide';
 import { hostClaude, resetHostConversation, runHostTurn } from './core/agent/claudeHost';
+import { resetChatgptConversation, runChatgptTurn } from './core/agent/chatgpt';
+import { chatgptModels, connectLocalHost, type LocalStatus, type RemoteCall } from './core/agent/localHost';
+import { changesProject, runRemoteTool } from './core/agent/remote';
 import { buildReplay, parseReplay, REPLAY_CHECKSUM_EVERY, type ReplayArtifact } from './core/replay/replay';
 import { runChecks, type Check } from './core/bom/checks';
 import { designIds, designMetaPath, designScriptPath, parseDesignMeta, type BuiltPart, type DesignMeta, type PartFacts } from './core/design/types';
@@ -27,7 +30,8 @@ export type SimStatus = 'idle' | 'loading' | 'running' | 'paused' | 'error';
 export type View = 'build' | 'code';
 export type MobileTab = 'robot' | 'parts' | 'agent' | 'code';
 /** Who answers in the chat: the built-in guide, the visitor's own Claude, or an API key. */
-export type AgentMode = 'guide' | 'claude' | 'key';
+/** guide: built in. claude: the visitor's plan on a claude.ai page. chatgpt: their plan through the local host. key: an API key. */
+export type AgentMode = 'guide' | 'claude' | 'chatgpt' | 'key';
 
 export interface LogEntry {
   level: 'log' | 'warn' | 'error' | 'system';
@@ -91,6 +95,12 @@ interface AppState {
   agentBusy: boolean;
   agentMode: AgentMode;
   claudeAvailable: boolean;
+  /** Set when Bionic runs on this computer (host/server.mjs), null on a website. */
+  local: LocalStatus | null;
+  chatgptModels: { id: string; name: string }[];
+  chatgptModel: string;
+  /** Name of the AI app working in this window right now. */
+  remote: string | null;
   apiKey: string;
   model: string;
   checkpoints: Checkpoint[];
@@ -121,6 +131,8 @@ interface AppState {
   setAgentMode(mode: AgentMode): void;
   setApiKey(key: string): void;
   setModel(model: string): void;
+  setChatgptModel(model: string): void;
+  loadChatgptModels(): Promise<void>;
   sendChat(text: string): Promise<void>;
   stopAgent(): void;
   clearChat(): void;
@@ -153,6 +165,19 @@ let turnAbort: AbortController | null = null;
 
 function sendToWorker(msg: WorkerRequest): void {
   worker?.postMessage(msg);
+}
+
+/** The viewport registers how to take its picture. */
+export const viewRef: { capture: (() => string | null) | null } = { capture: null };
+
+async function captureRobot(): Promise<string | null> {
+  // The view may be coming back from behind a part; give it a moment to be laid out.
+  for (let i = 0; i < 20; i++) {
+    const shot = viewRef.capture?.();
+    if (shot) return shot;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
 }
 
 export function projectAsset(path: string): Uint8Array | undefined {
@@ -237,8 +262,20 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
+  /** What the simulation was last loaded from, to notice when the files have moved on. */
+  let loaded = '';
+  const simSource = (files: Record<string, string>): string => {
+    const { script } = parseProjectConfig(files['project.json']);
+    return [files['robot.xml'], files[script], files['project.json']].join('\u0000');
+  };
+  /** Leaves the robot on screen moving, and up to date with its files. */
+  function settle(): void {
+    if (get().scene === null || get().simStatus !== 'running' || loaded !== simSource(get().files)) get().run();
+  }
+
   function initSim(autoStart: boolean): Promise<SimInfo> {
     const { files } = get();
+    loaded = simSource(files);
     const config = parseProjectConfig(files['project.json']);
     set({ simStatus: 'loading', simError: null });
     ensureWorker();
@@ -304,7 +341,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const shape = (xml = '') => (xml.match(/<body[^>]*\bname="[^"]*"/g) ?? []).join();
     const swapped = shape(nextFiles['robot.xml']) !== shape(get().files['robot.xml']);
     set((s) => ({
-      ...(swapped ? { scene: null, summary: null } : {}),
+      ...(swapped ? { scene: null, summary: null, info: null } : {}),
       files: nextFiles,
       activeFile: nextFiles[s.activeFile] === undefined ? 'main.control.js' : s.activeFile,
     }));
@@ -427,6 +464,57 @@ export const useAppStore = create<AppState>((set, get) => {
     };
   }
 
+  function onLocalStatus(local: LocalStatus | null): void {
+    const before = get().local;
+    set({ local });
+    const plan = Boolean(local?.chatgpt.plan);
+    if (plan && !before?.chatgpt.plan) {
+      // Signing in is a clear choice; so is having used it last time.
+      if (before || prefs.get('agentMode') === 'chatgpt') get().setAgentMode('chatgpt');
+      void get().loadChatgptModels().catch(() => {});
+    }
+    if (local && !plan && get().agentMode === 'chatgpt') set({ agentMode: 'guide' });
+  }
+
+  // --- another AI app (Claude, Codex) working in this window ----------------
+  let remoteQueue: Promise<unknown> = Promise.resolve();
+  let remoteAt = 0;
+  let remoteSaved = false;
+  let remoteDone: ReturnType<typeof setTimeout> | undefined;
+
+  function onRemoteCall(call: RemoteCall): Promise<unknown> {
+    // Apps may send several calls at once; the robot can only change one step at a time.
+    const next = remoteQueue.then(() => remoteCall(call));
+    remoteQueue = next.catch(() => {});
+    return next;
+  }
+
+  async function remoteCall(call: RemoteCall): Promise<unknown> {
+    if (get().agentBusy) throw new Error('Bionic is busy with a request typed into its own window. Try again when it is done.');
+    clearTimeout(remoteDone);
+    if (Date.now() - remoteAt > 60_000) {
+      remoteSaved = false;
+      set((s) => ({ chat: [...s.chat, { kind: 'system', text: `${call.from} is working in this window.` }] }));
+    }
+    if (changesProject(call.tool) && !remoteSaved) {
+      checkpoint(`${call.from}'s changes`);
+      remoteSaved = true;
+    }
+    get().setStarted(true);
+    set({ agentBusy: true, remote: call.from, ...(changesProject(call.tool) || call.tool === 'look_at_robot' ? { selected: null } : {}) });
+    try {
+      return await runRemoteTool(call, agentHost(), captureRobot);
+    } finally {
+      remoteAt = Date.now();
+      set({ agentBusy: false });
+      // Leave the robot moving once the app has gone quiet for a moment.
+      remoteDone = setTimeout(() => {
+        set({ remote: null });
+        if (!get().agentBusy) settle();
+      }, 2500);
+    }
+  }
+
   return {
     booted: false,
     bootError: null,
@@ -455,6 +543,10 @@ export const useAppStore = create<AppState>((set, get) => {
     agentBusy: false,
     agentMode: storedKey ? 'key' : 'guide',
     claudeAvailable: false,
+    local: null,
+    chatgptModels: [],
+    chatgptModel: prefs.get('chatgptModel') ?? '',
+    remote: null,
     apiKey: storedKey,
     model: prefs.get('model') ?? 'claude-opus-4-8',
     checkpoints: [],
@@ -477,6 +569,7 @@ export const useAppStore = create<AppState>((set, get) => {
           set({ files, booted: true });
           get().run();
           void rebuildDesigns();
+          void connectLocalHost({ status: onLocalStatus, call: onRemoteCall });
           void hostClaude().then((fn) => {
             if (!fn) return;
             set((s) => ({ claudeAvailable: true, agentMode: s.agentMode === 'guide' && prefs.get('agentMode') !== 'guide' ? 'claude' : s.agentMode }));
@@ -678,6 +771,18 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ model });
     },
 
+    setChatgptModel(model) {
+      prefs.set('chatgptModel', model);
+      set({ chatgptModel: model });
+    },
+
+    async loadChatgptModels() {
+      const models = await chatgptModels();
+      // Keep the choice if this account still has it, otherwise take ChatGPT's first.
+      const keep = models.some((m) => m.id === get().chatgptModel);
+      set({ chatgptModels: models, ...(keep ? {} : { chatgptModel: models[0]?.id ?? '' }) });
+    },
+
     async sendChat(text) {
       const { agentBusy, apiKey, agentMode } = get();
       if (agentBusy || !text.trim()) return;
@@ -695,7 +800,10 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         const ah = agentHost();
         if (agentMode === 'key') await runAgentTurn(text, ah);
-        else if (agentMode === 'claude') {
+        else if (agentMode === 'chatgpt') {
+          if (!get().chatgptModel) await get().loadChatgptModels().catch(() => {});
+          await runChatgptTurn(text, get().chatgptModel, ah, signal);
+        } else if (agentMode === 'claude') {
           const { granted } = await runHostTurn(text, ah, signal);
           if (!granted) {
             set({ agentMode: 'guide', claudeAvailable: false });
@@ -707,7 +815,7 @@ export const useAppStore = create<AppState>((set, get) => {
         get().setStarted(true);
         set({ agentBusy: false });
         // Agent runs are fast-forwarded and then stop; leave the robot moving.
-        if (get().simStatus === 'paused' && agentMode !== 'key') get().run();
+        settle();
       }
     },
 
@@ -719,6 +827,7 @@ export const useAppStore = create<AppState>((set, get) => {
     clearChat() {
       resetConversation();
       resetHostConversation();
+      resetChatgptConversation();
       set({ chat: [] });
     },
 

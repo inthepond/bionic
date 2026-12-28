@@ -101,6 +101,9 @@ function factorIn(text: string): number {
   return slower ? 0.6 : 1.5;
 }
 
+/** How the guide begins when it can't help; the chat offers a real AI next to it. */
+export const GUIDE_LIMIT = 'I am the built-in guide, not an AI';
+
 export async function runGuideTurn(userText: string, host: AgentHost, isStopped: () => boolean): Promise<void> {
   const text = userText.toLowerCase();
   const say = (t: string) => host.emit({ kind: 'assistant', text: t });
@@ -270,14 +273,14 @@ async function route(text: string, host: AgentHost, say: (t: string) => void, to
   }
 
   say(
-    'I am the built-in guide, not an AI, so I only know a few things:\n\n' +
+    `${GUIDE_LIMIT}, so I only know a few things:\n\n` +
       'Build an arm, a walker, a rover or a desk companion\n' +
       'Make it bigger, smaller, faster or slower\n' +
       'Swap a motor you can\'t buy\n' +
       'Print a part in another material\n' +
       'Check whether it works, or what it costs\n' +
       'Design a bracket, a wheel or a case\n\n' +
-      'For anything else, connect Claude below and ask in your own words.',
+      'For anything else, use an AI plan you already have.',
   );
 }
 

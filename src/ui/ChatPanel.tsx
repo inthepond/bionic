@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore, type AgentMode } from '../store';
 import { TOOL_LABELS, type ChatItem } from '../core/agent/agent';
-import { guidePrompts } from '../core/agent/guide';
+import { GUIDE_LIMIT, guidePrompts } from '../core/agent/guide';
+import { chatgptSignIn, chatgptSignOut } from '../core/agent/localHost';
 
 function Item({ item }: { item: ChatItem }) {
   switch (item.kind) {
@@ -23,63 +24,204 @@ function Item({ item }: { item: ChatItem }) {
   }
 }
 
-const MODES: { id: AgentMode; name: string; what: string }[] = [
-  { id: 'guide', name: 'Built-in guide', what: 'Works straight away. Not an AI: it knows a short list of things and does them for real.' },
-  { id: 'claude', name: 'Your Claude account', what: 'Ask for anything in your own words. Uses your own Claude usage, and asks you first.' },
-  { id: 'key', name: 'An Anthropic API key', what: 'Ask for anything. The key stays in this browser and goes only to Anthropic.' },
-];
+const MODE_NAMES: Record<AgentMode, string> = {
+  guide: 'built-in guide',
+  claude: 'your Claude plan',
+  chatgpt: 'your ChatGPT plan',
+  key: 'your Anthropic API key',
+};
+
+const USAGE_URL = 'https://chatgpt.com/settings/usage';
+const HELP_URL = 'https://github.com/inthepond/bionic#use-the-ai-plan-you-already-have';
+
+function CopyLine({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="copy-line">
+      <code>{text}</code>
+      <button
+        type="button" className="link-btn"
+        onClick={() => {
+          navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          }, () => {});
+        }}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+
+/** Shown on a website, where a plan can't be reached: a browser page has nowhere safe to keep a sign-in. */
+function RunItHere({ what }: { what: string }) {
+  return (
+    <div className="connect-more">
+      <p>{what} needs Bionic running on your own computer. With Node installed, this starts it:</p>
+      <CopyLine text="npx -y github:inthepond/bionic" />
+      <a className="link-btn" href={HELP_URL} target="_blank" rel="noreferrer">Other ways</a>
+    </div>
+  );
+}
+
+function ChatGptPlan() {
+  const local = useAppStore((s) => s.local);
+  const models = useAppStore((s) => s.chatgptModels);
+  const model = useAppStore((s) => s.chatgptModel);
+  const { setChatgptModel } = useAppStore.getState();
+  const [problem, setProblem] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  if (!local) return <RunItHere what="Your ChatGPT plan" />;
+
+  const signIn = (other: boolean) => {
+    setProblem('');
+    // Opened inside the click, or browsers block it; the address follows.
+    const tab = window.open('about:blank', '_blank');
+    chatgptSignIn(other).then(
+      (url) => {
+        if (tab) {
+          tab.opener = null;
+          tab.location.href = url;
+        } else location.href = url;
+        setWaiting(true);
+      },
+      (e: unknown) => {
+        tab?.close();
+        setProblem(e instanceof Error ? e.message : String(e));
+      },
+    );
+  };
+
+  if (local.chatgpt.signedIn && local.chatgpt.plan) {
+    return (
+      <div className="connect-more">
+        <p>
+          Signed in{local.chatgpt.email ? ` as ${local.chatgpt.email}` : ''}. Requests count towards your ChatGPT plan.
+        </p>
+        {models.length > 0 && (
+          <label>
+            <span>Model</span>
+            <select value={model} onChange={(e) => setChatgptModel(e.target.value)}>
+              {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+        )}
+        <p className="connect-links">
+          <a className="link-btn" href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a>
+          <button type="button" className="link-btn" onClick={() => signIn(true)}>Use another account</button>
+          <button
+            type="button" className="link-btn"
+            onClick={() => {
+              chatgptSignOut().then((confirmed) => {
+                if (!confirmed) setProblem('Signed out here, but ChatGPT did not confirm it. You can also remove Bionic in ChatGPT settings.');
+              }, (e: unknown) => setProblem(String(e)));
+            }}
+          >
+            Sign out
+          </button>
+        </p>
+        {problem && <p className="problem">{problem}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="connect-more">
+      <button type="button" className="btn primary" onClick={() => signIn(false)}>Continue with ChatGPT</button>
+      {local.chatgpt.signedIn && <p>You are signed in, but Bionic is not allowed to use your plan yet. Sign in again and allow it.</p>}
+      {waiting && <p>Finish signing in on the ChatGPT tab. This page will notice.</p>}
+      {problem && <p className="problem">{problem}</p>}
+    </div>
+  );
+}
+
+function ClaudePlan() {
+  const local = useAppStore((s) => s.local);
+  if (!local) return <RunItHere what="Your Claude plan" />;
+  const quoted = /\s/.test(local.script) ? `"${local.script}"` : local.script;
+  return (
+    <div className="connect-more">
+      {local.clients.length > 0 ? (
+        <p className="connected"><span className="dot" aria-hidden="true" />{local.clients.join(' and ')} connected. Ask there, and watch this window.</p>
+      ) : (
+        <p>Anthropic keeps Claude plans to its own apps, so you ask in Claude and it works in this window. Set it up once:</p>
+      )}
+      <p><b>Claude Desktop</b> Open the file bionic.mcpb and press Install. <a className="link-btn" href={HELP_URL} target="_blank" rel="noreferrer">Where to get it</a></p>
+      <p><b>Claude Code</b> Run this in a terminal:</p>
+      <CopyLine text={`claude mcp add --scope user bionic -- node ${quoted} mcp`} />
+      <p>Then ask Claude, for example: "Use Bionic to build me a small robot dog."</p>
+    </div>
+  );
+}
 
 function Connect({ onDone }: { onDone: () => void }) {
-  const { agentMode, apiKey, model, claudeAvailable } = useAppStore();
+  const { agentMode, apiKey, model, claudeAvailable, local } = useAppStore();
   const { setAgentMode, setApiKey, setModel } = useAppStore.getState();
   const [draft, setDraft] = useState('');
   const [pick, setPick] = useState<AgentMode>(agentMode);
+  const plan = Boolean(local?.chatgpt.plan);
+  useEffect(() => {
+    if (plan) setPick('chatgpt');
+  }, [plan]);
+
+  const choices: { id: AgentMode; name: string; what: string; ready: boolean }[] = [
+    { id: 'guide', name: 'Built-in guide', what: 'Works straight away. Not an AI: it knows a short list of things and does them for real.', ready: true },
+    { id: 'chatgpt', name: 'Your ChatGPT plan', what: 'Ask for anything, here. No API key.', ready: plan },
+    { id: 'claude', name: 'Your Claude plan', what: claudeAvailable ? 'Ask for anything, here. No API key. Claude asks you first.' : 'Ask for anything in Claude, and watch it happen here. No API key.', ready: claudeAvailable },
+    { id: 'key', name: 'An Anthropic API key', what: 'Ask for anything, here. Paid per use. The key stays in this browser and goes only to Anthropic.', ready: Boolean(apiKey) },
+  ];
+
   return (
     <div className="connect">
       <h2>Who should answer?</h2>
-      {MODES.filter((m) => m.id !== 'claude' || claudeAvailable).map((m) => (
-        <label key={m.id} className="connect-mode">
-          <input
-            type="radio" name="agent-mode" checked={pick === m.id}
-            onChange={() => {
-              setPick(m.id);
-              if (m.id !== 'key' || apiKey) setAgentMode(m.id);
-            }}
-          />
-          <span>
-            <b>{m.name}</b>
-            {m.what}
-          </span>
-        </label>
-      ))}
-      {pick === 'key' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (draft.trim()) {
-              setApiKey(draft.trim());
-              onDone();
-            }
-          }}
-        >
-          {apiKey ? (
-            <p>
-              A key is saved.{' '}
-              <button type="button" className="link-btn" onClick={() => { setApiKey(''); setPick(claudeAvailable ? 'claude' : 'guide'); }}>Remove it</button>
-            </p>
-          ) : (
-            <label>
-              <span>API key</span>
-              <input type="password" value={draft} placeholder="sk-ant-..." autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
-            </label>
-          )}
-          <label>
-            <span>Model</span>
-            <input value={model} onChange={(e) => setModel(e.target.value)} />
+      {choices.map((m) => (
+        <div key={m.id} className="connect-choice">
+          <label className="connect-mode">
+            <input
+              type="radio" name="agent-mode" checked={pick === m.id}
+              onChange={() => {
+                setPick(m.id);
+                if (m.ready) setAgentMode(m.id);
+              }}
+            />
+            <span>
+              <b>{m.name}</b>
+              {m.what}
+            </span>
           </label>
-          {!apiKey && <button type="submit" className="btn primary" disabled={!draft.trim()}>Save key</button>}
-        </form>
-      )}
+          {pick === m.id && m.id === 'chatgpt' && <ChatGptPlan />}
+          {pick === m.id && m.id === 'claude' && !claudeAvailable && <ClaudePlan />}
+          {pick === m.id && m.id === 'key' && (
+            <form
+              className="connect-more"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (draft.trim()) {
+                  setApiKey(draft.trim());
+                  onDone();
+                }
+              }}
+            >
+              {apiKey ? (
+                <p>
+                  A key is saved.{' '}
+                  <button type="button" className="link-btn" onClick={() => { setApiKey(''); setPick('guide'); }}>Remove it</button>
+                </p>
+              ) : (
+                <label>
+                  <span>API key</span>
+                  <input type="password" value={draft} placeholder="sk-ant-..." autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
+                </label>
+              )}
+              <label>
+                <span>Model</span>
+                <input value={model} onChange={(e) => setModel(e.target.value)} />
+              </label>
+              {!apiKey && <button type="submit" className="btn primary" disabled={!draft.trim()}>Save key</button>}
+            </form>
+          )}
+        </div>
+      ))}
       <button type="button" className="btn" onClick={onDone}>Done</button>
     </div>
   );
@@ -106,7 +248,10 @@ export function ChatPanel() {
     setDraft('');
     void sendChat(text.trim());
   };
-  const modeName = MODES.find((m) => m.id === mode)!.name;
+  const remote = useAppStore((s) => s.remote);
+  const clients = useAppStore((s) => s.local?.clients);
+  const last = chat[chat.length - 1];
+  const stuck = mode === 'guide' && last?.kind === 'assistant' && last.text.startsWith(GUIDE_LIMIT);
   const prompts = mode === 'guide' ? guidePrompts(files) : ['Add a wrist joint and point the arm straight up', 'Can a cheaper motor do this job?', 'Design a cover for the electronics', 'Make it wave hello'];
 
   return (
@@ -124,7 +269,10 @@ export function ChatPanel() {
             {chat.map((item, i) => (
               <Item key={i} item={item} />
             ))}
-            {!busy && (
+            {!busy && stuck && (
+              <button type="button" className="btn primary plan-btn" onClick={() => setConnecting(true)}>Use my ChatGPT or Claude plan</button>
+            )}
+            {!busy && !remote && (
               <div className="prompts">
                 {prompts.map((p) => (
                   <button key={p} type="button" className="chip" onClick={() => submit(p)}>{p}</button>
@@ -166,8 +314,9 @@ export function ChatPanel() {
             )}
           </div>
           <p className="chat-mode">
-            Answered by: {modeName.toLowerCase()}.{' '}
-            <button type="button" className="link-btn" disabled={busy} onClick={() => setConnecting(true)}>Change</button>
+            {remote ? `${remote} is working here.` : mode === 'chatgpt' ? 'Using ChatGPT plan.' : `Answered by: ${MODE_NAMES[mode]}.`}{' '}
+            {mode === 'chatgpt' && !remote && <a className="link-btn" href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a>}{' '}
+            <button type="button" className="link-btn" disabled={busy} onClick={() => setConnecting(true)}>{mode === 'guide' && !clients?.length ? 'Use my AI plan' : 'Change'}</button>
           </p>
         </>
       )}
