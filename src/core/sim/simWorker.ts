@@ -87,11 +87,38 @@ function summarize(): TelemetrySummary | null {
   engine.info.actuators.forEach((a, i) => {
     ctrlFinal[a.name] = last.ctrl[i];
   });
+  const effortPeak: Record<string, number> = {};
+  engine.info.actuators.forEach((a, i) => {
+    let peak = 0;
+    for (const rec of telemetry) if (rec.effort[i] > peak) peak = rec.effort[i];
+    effortPeak[a.name] = peak;
+  });
+  const bodies: TelemetrySummary['bodies'] = {};
+  for (const name of Object.keys(telemetry[0].bodies)) {
+    const first = telemetry[0].bodies[name];
+    const final = last.bodies[name];
+    let highest = -Infinity;
+    let tiltMax = 0;
+    for (const rec of telemetry) {
+      const b = rec.bodies[name];
+      if (b[2] > highest) highest = b[2];
+      if (b[3] > tiltMax) tiltMax = b[3];
+    }
+    bodies[name] = {
+      start: [first[0], first[1], first[2]],
+      final: [final[0], final[1], final[2]],
+      highest,
+      tiltMax,
+      tiltFinal: final[3],
+    };
+  }
   return {
     ticks: telemetry.length,
     duration: last.t + engine.info.controlDt - telemetry[0].t,
     joints,
     ctrlFinal,
+    effortPeak,
+    bodies,
     sensorsFinal: last.sensors,
   };
 }
@@ -146,6 +173,12 @@ function queryTelemetry(query: TelemetryQuery): { summary: TelemetrySummary | nu
       if (signal.startsWith('ctrl:')) {
         const idx = engine.info.actuators.findIndex((a) => a.name === signal.slice(5));
         if (idx >= 0) v = rec.ctrl[idx];
+      } else if (signal.startsWith('effort:')) {
+        const idx = engine.info.actuators.findIndex((a) => a.name === signal.slice(7));
+        if (idx >= 0) v = rec.force[idx];
+      } else if (signal.startsWith('pos:')) {
+        const m = /^pos:(.+)\.(x|y|z)$/.exec(signal);
+        if (m && rec.bodies[m[1]]) v = rec.bodies[m[1]]['xyz'.indexOf(m[2])];
       } else if (signal in rec.joints) {
         v = rec.joints[signal];
       } else if (signal in rec.sensors) {

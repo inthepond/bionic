@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useAppStore } from '../store';
 import { MANIFEST_PATH, parseManifest, type RobotManifest } from '../core/project/manifest';
 import { buildFeatures } from '../core/spec/features';
-import { alternativesFor, formatPrice, mergedCatalog, partById, partsInCategory } from '../catalog';
-import type { PartCategory, PartRecord } from '../catalog/types';
+import { formatPrice, mergedCatalog, partById } from '../catalog';
+import type { PartRecord } from '../catalog/types';
 
 interface TreeNode {
   kind: 'body' | 'joint' | 'geom' | 'site' | 'actuator' | 'sensor' | 'compute';
@@ -164,148 +164,6 @@ function Group({
   );
 }
 
-/** Which catalog category a manifest facet draws its parts from. */
-const FACET_CATEGORY: Record<string, PartCategory> = {
-  actuator: 'actuation',
-  compute: 'compute',
-  power: 'power',
-  gripper: 'end-effector',
-  sensor: 'sensing',
-};
-
-function PartDetailCard({
-  selectedKey,
-  parts,
-  manifest,
-  onClose,
-}: {
-  selectedKey: string;
-  parts: PartRecord[];
-  manifest: RobotManifest;
-  onClose: () => void;
-}) {
-  const assignPart = useAppStore((s) => s.assignPart);
-  const [facet, componentName] = [
-    selectedKey.slice(0, selectedKey.indexOf(':')),
-    selectedKey.slice(selectedKey.indexOf(':') + 1),
-  ];
-  const part = partById(parts, manifest.assignments[selectedKey] ?? '');
-  const options = part
-    ? alternativesFor(parts, part)
-    : partsInCategory(parts, FACET_CATEGORY[facet] ?? 'actuation');
-
-  return (
-    <div className="part-card">
-      <div className="part-card-header">
-        <span>
-          {facet} · {componentName}
-        </span>
-        <button type="button" className="link-btn" onClick={onClose}>
-          close
-        </button>
-      </div>
-      {part ? (
-        <div className="part-card-body">
-          <div className="part-card-title">
-            {part.name}
-            {formatPrice(part) && <span className="part-badge-price"> {formatPrice(part)}</span>}
-          </div>
-          <div className="part-card-meta">
-            {part.manufacturer} · {part.kind}
-            {part.openSource && ` · open ${part.openSource.license}`}
-          </div>
-          <p className="part-card-summary">{part.summary}</p>
-          <dl className="part-specs">
-            {Object.entries(part.specs).map(([k, v]) => (
-              <div key={k} className="part-spec">
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-            <div className="part-spec">
-              <dt>interfaces</dt>
-              <dd>{part.interfaces.join(', ')}</dd>
-            </div>
-          </dl>
-          <div className="part-sources">
-            {part.sources.map((s) => (
-              <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
-                {s.label}
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="part-card-body">
-          <p className="part-card-summary">No part assigned to this component yet.</p>
-        </div>
-      )}
-      {options.length > 0 && (
-        <div className="part-alts">
-          <div className="part-alts-title">{part ? 'alternatives' : 'catalog'}</div>
-          {options.map((alt) => (
-            <div key={alt.id} className="part-alt">
-              <span className="part-alt-name">
-                {alt.name}
-                {formatPrice(alt) && <span className="part-badge-price"> {formatPrice(alt)}</span>}
-              </span>
-              <button type="button" className="btn btn-small" onClick={() => void assignPart(selectedKey, alt.id)}>
-                assign
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function BomStrip({ parts, manifest }: { parts: PartRecord[]; manifest: RobotManifest }) {
-  const lines = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const partId of Object.values(manifest.assignments)) {
-      counts.set(partId, (counts.get(partId) ?? 0) + 1);
-    }
-    let total = 0;
-    let unpriced = 0;
-    const rows: { part: PartRecord; count: number; subtotal: number | null }[] = [];
-    for (const [partId, count] of [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const part = partById(parts, partId);
-      if (!part) continue;
-      if (part.priceUsd !== undefined) {
-        const subtotal = part.priceUsd * count;
-        total += subtotal;
-        rows.push({ part, count, subtotal });
-      } else {
-        unpriced += count;
-        rows.push({ part, count, subtotal: null });
-      }
-    }
-    return { rows, total, unpriced };
-  }, [parts, manifest]);
-
-  if (lines.rows.length === 0) return null;
-  return (
-    <div className="bom-strip">
-      {lines.rows.map(({ part, count, subtotal }) => (
-        <div key={part.id} className="bom-line">
-          <span>
-            {count}x {part.name}
-          </span>
-          <span>{subtotal !== null ? `$${subtotal}` : 'unpriced'}</span>
-        </div>
-      ))}
-      <div className="bom-line bom-total">
-        <span>BOM total</span>
-        <span>
-          ${lines.total}
-          {lines.unpriced > 0 && ` + ${lines.unpriced} unpriced`}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function FeatureRows() {
   const info = useAppStore((s) => s.info);
   const features = useMemo(() => (info ? buildFeatures(info) : null), [info]);
@@ -334,7 +192,9 @@ function FeatureRows() {
 
 export function ComponentTree() {
   const files = useAppStore((s) => s.files);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedKey = useAppStore((s) => s.selected);
+  const select = useAppStore((s) => s.select);
+  const setView = useAppStore((s) => s.setView);
   const parsed = useMemo(() => parseMjcf(files['robot.xml'] ?? ''), [files]);
   const manifest = useMemo(() => parseManifest(files[MANIFEST_PATH]), [files]);
   const parts = useMemo(() => mergedCatalog(files), [files]);
@@ -352,11 +212,15 @@ export function ComponentTree() {
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [manifest]);
 
-  const onSelect = (key: string) => setSelectedKey((prev) => (prev === key ? null : key));
+  // Choosing a part happens at the surface, in the parts list.
+  const onSelect = (key: string) => {
+    select(key);
+    setView('build');
+  };
 
   return (
     <div className="panel">
-      <div className="panel-header">Robot Components</div>
+      <div className="panel-header">Robot model</div>
       <div className="panel-body ctree">
         {parsed.error && <div className="ctree-error">{parsed.error}</div>}
         {parsed.bodies.map((b, i) => (
@@ -385,10 +249,6 @@ export function ComponentTree() {
           </Group>
         ))}
       </div>
-      {selectedKey && (
-        <PartDetailCard selectedKey={selectedKey} parts={parts} manifest={manifest} onClose={() => setSelectedKey(null)} />
-      )}
-      <BomStrip parts={parts} manifest={manifest} />
     </div>
   );
 }

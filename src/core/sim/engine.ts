@@ -28,6 +28,8 @@ export interface GeomMeta {
   type: number;
   size: [number, number, number];
   rgba: [number, number, number, number];
+  /** Name of the body it belongs to ("" for the world). */
+  body: string;
   /** MJCF geom group; group 3 is the collision-geom convention (hidden). */
   group: number;
   /** Triangle mesh data (type 7 only), in the geom frame. */
@@ -52,6 +54,12 @@ export interface SensorInfo {
   dim: number;
 }
 
+/** A body that floats freely: the robot itself if it moves about, or a loose object. */
+export interface FreeBodyInfo {
+  name: string;
+  qposadr: number;
+}
+
 export interface SimInfo {
   physicsDt: number;
   controlDt: number;
@@ -63,6 +71,9 @@ export interface SimInfo {
   joints: JointInfo[];
   actuators: ActuatorInfo[];
   sensors: SensorInfo[];
+  freeBodies: FreeBodyInfo[];
+  /** Mass of everything that is not the world, kg, by body name. */
+  bodyMass: Record<string, number>;
 }
 
 export interface Frame {
@@ -77,10 +88,20 @@ export interface TickRecord {
   t: number;
   joints: Record<string, number>;
   ctrl: number[];
+  /** Effort each actuator applied at the end of the tick, N.m (or N), signed. */
+  force: number[];
+  /**
+   * Average absolute effort over the tick (20 ms at the default rates). A foot
+   * landing makes 2 ms contact spikes that no gearbox would feel as load.
+   */
+  effort: number[];
   sensors: Record<string, number | number[]>;
+  /** Free bodies: x, y, z in metres and tilt from upright in degrees. */
+  bodies: Record<string, [number, number, number, number]>;
 }
 
 // mjtJoint values for 1-dof joints exposed in obs.joints
+const MJ_JNT_FREE = 0;
 const MJ_JNT_SLIDE = 2;
 const MJ_JNT_HINGE = 3;
 
@@ -176,7 +197,15 @@ export class SimEngine {
     const jntType = model.jnt_type;
     const qposadr = model.jnt_qposadr;
     const dofadr = model.jnt_dofadr;
+    const freeBodies: FreeBodyInfo[] = [];
+    const jntBody = model.jnt_bodyid;
     for (let i = 0; i < model.njnt; i++) {
+      if (jntType[i] === MJ_JNT_FREE) {
+        freeBodies.push({
+          name: this.objName(mj.mjtObj.mjOBJ_BODY.value, jntBody[i], `body${jntBody[i]}`),
+          qposadr: qposadr[i],
+        });
+      }
       if (jntType[i] !== MJ_JNT_SLIDE && jntType[i] !== MJ_JNT_HINGE) continue;
       joints.push({
         name: this.objName(mj.mjtObj.mjOBJ_JOINT.value, i, `joint${i}`),
@@ -210,6 +239,11 @@ export class SimEngine {
       });
     }
 
+    const bodyMass: Record<string, number> = {};
+    for (let i = 1; i < model.nbody; i++) {
+      bodyMass[this.objName(mj.mjtObj.mjOBJ_BODY.value, i, `body${i}`)] = model.body_mass[i];
+    }
+
     return {
       physicsDt,
       controlDt: physicsDt * this.config.decimation,
@@ -221,6 +255,8 @@ export class SimEngine {
       joints,
       actuators,
       sensors,
+      freeBodies,
+      bodyMass,
     };
   }
 
@@ -243,6 +279,7 @@ export class SimEngine {
     const rgba = model.geom_rgba;
     const dataid = model.geom_dataid;
     const group = model.geom_group;
+    const bodyid = model.geom_bodyid;
     const geoms: GeomMeta[] = [];
     for (let i = 0; i < model.ngeom; i++) {
       const meta: GeomMeta = {
@@ -250,6 +287,7 @@ export class SimEngine {
         type: type[i],
         size: [size[3 * i], size[3 * i + 1], size[3 * i + 2]],
         rgba: [rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3]],
+        body: bodyid[i] === 0 ? '' : this.objName(mj.mjtObj.mjOBJ_BODY.value, bodyid[i], `body${bodyid[i]}`),
         group: group[i],
       };
       if (type[i] === 7 && dataid[i] >= 0) meta.mesh = this.meshData(dataid[i]);
@@ -293,8 +331,11 @@ export class SimEngine {
     const obs = this.buildObs(t);
     const actionJson = this.sandbox.tick(t, JSON.stringify(obs));
     this.applyAction(actionJson);
+    const effort = new Array<number>(this.info.nu).fill(0);
     for (let k = 0; k < this.config.decimation; k++) {
       this.mj.mj_step(this.model, this.data);
+      const force = this.data.actuator_force as Float64Array;
+      for (let i = 0; i < effort.length; i++) effort[i] += Math.abs(force[i]) / this.config.decimation;
     }
     this.ticks++;
     this.updateChecksum();
@@ -303,10 +344,22 @@ export class SimEngine {
     for (const [name, jv] of Object.entries(obs.joints as Record<string, { pos: number }>)) {
       joints[name] = jv.pos;
     }
+    const qpos = this.data.qpos as Float64Array;
+    const bodies: TickRecord['bodies'] = {};
+    for (const b of this.info.freeBodies) {
+      const a = b.qposadr;
+      const qx = qpos[a + 4];
+      const qy = qpos[a + 5];
+      const up = Math.min(1, Math.max(-1, 1 - 2 * (qx * qx + qy * qy)));
+      bodies[b.name] = [qpos[a], qpos[a + 1], qpos[a + 2], (Math.acos(up) * 180) / Math.PI];
+    }
     return {
       t,
       joints,
       ctrl: Array.from(this.data.ctrl as Float64Array),
+      force: Array.from(this.data.actuator_force as Float64Array),
+      effort,
+      bodies,
       sensors: obs.sensors as Record<string, number | number[]>,
     };
   }

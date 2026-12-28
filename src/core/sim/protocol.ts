@@ -1,7 +1,7 @@
 import type { GeomMeta, SimConfig, SimInfo } from './engine';
 
 export interface TelemetryQuery {
-  /** Signal names: joint names, actuator names prefixed "ctrl:", or sensor names. */
+  /** Joint names, "ctrl:<actuator>", "effort:<actuator>", "pos:<body>.x|y|z", or sensor names. */
   signals?: string[];
   start_t?: number;
   end_t?: number;
@@ -14,6 +14,13 @@ export interface TelemetrySummary {
   joints: Record<string, { min: number; max: number; final: number }>;
   ctrlFinal: Record<string, number>;
   sensorsFinal: Record<string, number | number[]>;
+  /** Hardest 20 ms each actuator had, N.m (or N). */
+  effortPeak: Record<string, number>;
+  /** Free bodies (the robot, loose objects): metres, degrees from upright. */
+  bodies: Record<
+    string,
+    { start: [number, number, number]; final: [number, number, number]; highest: number; tiltMax: number; tiltFinal: number }
+  >;
 }
 
 export interface FastForwardResult {

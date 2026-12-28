@@ -113,9 +113,11 @@ function loadRuntime(onLog: SandboxLog): Promise<PyodideInterface> {
       const importModule = new Function('u', 'return import(u)') as (
         u: string,
       ) => Promise<{ loadPyodide: typeof import('pyodide').loadPyodide }>;
-      const mod = await importModule('/pyodide/pyodide.mjs');
+      // The built worker sits in assets/, next to pyodide/, wherever the app is hosted.
+      const home = import.meta.env.DEV ? '/pyodide/' : new URL('../pyodide/', self.location.href).href;
+      const mod = await importModule(`${home}pyodide.mjs`);
       return mod.loadPyodide({
-        indexURL: '/pyodide/',
+        indexURL: home,
         stdout: (text: string) => activeLog('log', text),
         stderr: (text: string) => activeLog('error', text),
         env: { PYTHONHASHSEED: '0' },

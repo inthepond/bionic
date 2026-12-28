@@ -127,14 +127,20 @@ export interface ProjectConfig {
   decimation: number;
   /** Control script file; .py selects the Pyodide tier. */
   script: string;
+  /** Set when the robot came from a family, so its shape can still be changed. */
+  robot?: { family: string; params: Record<string, number>; motor: string };
+  /** Printer bed, mm. */
+  bed: [number, number, number];
 }
+
+export const DEFAULT_BED: [number, number, number] = [220, 220, 250];
 
 export function scriptLanguageFor(script: string): 'js' | 'py' {
   return script.endsWith('.py') ? 'py' : 'js';
 }
 
 export function parseProjectConfig(json: string | undefined): ProjectConfig {
-  const fallback: ProjectConfig = { name: 'my-robot', seed: 42, decimation: 10, script: 'main.control.js' };
+  const fallback: ProjectConfig = { name: 'my-robot', seed: 42, decimation: 10, script: 'main.control.js', bed: DEFAULT_BED };
   if (!json) return fallback;
   try {
     const raw = JSON.parse(json) as Partial<ProjectConfig>;
@@ -146,8 +152,26 @@ export function parseProjectConfig(json: string | undefined): ProjectConfig {
           ? Math.floor(Number(raw.decimation))
           : fallback.decimation,
       script: typeof raw.script === 'string' && raw.script ? raw.script : fallback.script,
+      ...(raw.robot && typeof raw.robot.family === 'string' ? { robot: raw.robot } : {}),
+      bed:
+        Array.isArray(raw.bed) && raw.bed.length === 3 && raw.bed.every((x) => Number.isFinite(x) && x > 0)
+          ? raw.bed
+          : fallback.bed,
     };
   } catch {
     return fallback;
   }
+}
+
+/** Rewrites chosen project.json fields and leaves the rest as the user had them. */
+export function patchProjectConfig(json: string | undefined, patch: Record<string, unknown>): string {
+  let raw: Record<string, unknown> = {};
+  try {
+    raw = JSON.parse(json ?? '{}') as Record<string, unknown>;
+  } catch {
+    // an unreadable file is replaced
+  }
+  const next = { ...raw, ...patch };
+  for (const [k, v] of Object.entries(next)) if (v === undefined) delete next[k];
+  return JSON.stringify(next, null, 2) + '\n';
 }

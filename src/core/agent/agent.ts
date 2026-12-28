@@ -8,6 +8,22 @@ export type ChatItem =
   | { kind: 'tool'; tool: string; summary: string; status: 'running' | 'ok' | 'error'; detail?: string }
   | { kind: 'system'; text: string };
 
+/** Friendly names for tool chips; the raw name stays in the tooltip. */
+export const TOOL_LABELS: Record<string, string> = {
+  edit_file: 'Edit script',
+  edit_robot_model: 'Edit robot',
+  run_sim: 'Run',
+  read_telemetry: 'Read results',
+  query_robot: 'Look at robot',
+  save_part: 'Add to catalogue',
+  create_robot: 'Create robot',
+  choose_part: 'Choose part',
+  design_part: 'Design part',
+  set_sourcing: 'Update list',
+  check_robot: 'Check',
+  web_search: 'Search the web',
+};
+
 export interface AgentHost extends ToolContext {
   emit: (item: ChatItem) => void;
   updateLast: (patch: Partial<ChatItem>) => void;
@@ -54,6 +70,14 @@ function toolSummary(name: string, input: Record<string, unknown>): string {
       return Array.isArray(input.signals) ? input.signals.join(', ') : 'summary';
     case 'save_part':
       return String((input.record as { id?: unknown } | undefined)?.id ?? '');
+    case 'create_robot':
+      return String(input.family ?? '');
+    case 'choose_part':
+      return `${String(input.slot ?? '')}: ${String(input.part_id ?? 'none')}`;
+    case 'design_part':
+      return String(input.name ?? input.id ?? input.template ?? '');
+    case 'set_sourcing':
+      return String(input.slot ?? '');
     default:
       return '';
   }

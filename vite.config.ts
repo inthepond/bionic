@@ -26,6 +26,10 @@ function pyodideAssets(): Plugin {
 }
 
 export default defineConfig({
+  // Relative paths, so the built site works from any folder or host.
+  base: './',
+  // Robot meshes are fetched, and strict hosts refuse to fetch inlined data: URLs.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.stl') ? false : undefined) },
   plugins: [react(), pyodideAssets()],
   // Vendored robot meshes (Menagerie pattern) ship as static assets.
   assetsInclude: ['**/*.stl'],
@@ -35,7 +39,7 @@ export default defineConfig({
   // Node harness's copy), and letting the optimizer discover it mid-session
   // forces a full page reload on the first Python-tier run.
   optimizeDeps: {
-    exclude: ['@mujoco/mujoco', 'quickjs-emscripten', 'pyodide'],
+    exclude: ['@mujoco/mujoco', 'quickjs-emscripten', 'pyodide', 'manifold-3d'],
   },
   worker: {
     format: 'es',

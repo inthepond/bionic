@@ -3,15 +3,21 @@ import type { SimInfo } from '../sim/engine';
 import { buildFeatures } from '../spec/features';
 import type { FastForwardResult, TelemetryQuery } from '../sim/protocol';
 import { MANIFEST_PATH, parseManifest } from '../project/manifest';
-import { mergedCatalog } from '../../catalog';
 import { validatePartRecord } from '../../catalog/validate';
 import { KIND_TO_CATEGORY } from '../../catalog/types';
 import type { PartRecord } from '../../catalog/types';
+import type { Check } from '../bom/checks';
+import { shoppingList } from '../bom/slots';
+import { choosePart, createRobot, freeDesignId, saveDesign, setStatus, slotsOf, useDesign, type ProjectHost } from '../project/ops';
+import { FAMILIES, normalizeSpec, type FamilyId } from '../robots/generate';
+import { PART_TEMPLATES, templateById } from '../design/templates';
+import { designIds, designMetaPath, designScriptPath, MATERIALS, parseDesignMeta, type DesignMeta, type MaterialId, type PartFacts } from '../design/types';
 
 /**
- * The five tools from DESIGN.md section 3.7. Robot-model edits go through
- * edit_robot_model, which validates by compiling in MuJoCo before committing —
- * the component tree and the sim can never desync from the file.
+ * What an agent can do to a robot. The first five come from DESIGN.md section
+ * 3.7; the rest work on the parts list. Model edits go through
+ * edit_robot_model, which compiles in MuJoCo before committing, and part edits
+ * go through project/ops, which keeps model, list and meshes in step.
  */
 export const AGENT_TOOLS: Anthropic.Tool[] = [
   {
@@ -69,7 +75,7 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: 'object' as const,
       properties: {
-        signals: { type: 'array', items: { type: 'string' }, description: 'Up to 12 signal names' },
+        signals: { type: 'array', items: { type: 'string' }, description: 'Up to 12 names: joints, sensors, "ctrl:<actuator>", "effort:<actuator>" (N.m), "pos:<free body>.x|y|z" (metres)' },
         start_t: { type: 'number', description: 'Window start in simulated seconds' },
         end_t: { type: 'number', description: 'Window end in simulated seconds' },
         max_points: { type: 'number', description: 'Max points per series (default 50, max 500)' },
@@ -130,9 +136,86 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
       required: ['record'],
     },
   },
+  {
+    name: 'create_robot',
+    description:
+      'Replace the current robot with a complete one from a family: physics model, control script, parts to buy and printable parts. ' +
+      `Families and their parameters: ${FAMILIES.map((f) => `${f.id} (${Object.entries(f.params).map(([k, p]) => `${k} ${p.min}-${p.max}`).join(', ')})`).join('; ')}. ` +
+      'Use it as the starting point whenever one of the families is close to what the user described, then adapt the result.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        family: { type: 'string', enum: FAMILIES.map((f) => f.id) },
+        params: { type: 'object', additionalProperties: { type: 'number' }, description: 'Millimetres unless the name says otherwise' },
+        motor: { type: 'string', description: 'Catalog id of the motor to shape the parts around' },
+      },
+      required: ['family'],
+    },
+  },
+  {
+    name: 'choose_part',
+    description:
+      'Buy a slot from the catalog, or clear it with part_id null. Slots are listed by check_robot. For motors this also caps the ' +
+      'simulated torque at the datasheet value and reshapes the printed parts that touch the motor. Set all_matching to swap every slot that uses the same part.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        slot: { type: 'string', description: 'e.g. "actuator:elbow" or "power:main"' },
+        part_id: { type: ['string', 'null'] },
+        all_matching: { type: 'boolean' },
+      },
+      required: ['slot', 'part_id'],
+    },
+  },
+  {
+    name: 'design_part',
+    description:
+      'Create or change a part that is made rather than bought. A part script defines `params` and `build(p, cad)` and returns a solid; ' +
+      'units are millimetres. Start from a `template`, or pass a full `script`. Give `slot` to fit it to the robot (e.g. "structure:forearm"); ' +
+      'leave it out for a part on its own. Returns size, mass, number of separate pieces (must be 1) and how much needs support.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        id: { type: 'string', description: 'Existing design to change; omit to create one' },
+        name: { type: 'string' },
+        purpose: { type: 'string' },
+        slot: { type: 'string' },
+        template: { type: 'string', enum: PART_TEMPLATES.map((t) => t.id) },
+        script: { type: 'string' },
+        params: { type: 'object', additionalProperties: { type: 'number' } },
+        material: { type: 'string', enum: Object.keys(MATERIALS) },
+        infill: { type: 'number' },
+        wall: { type: 'number' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'set_sourcing',
+    description: 'Record what the user found out about a slot: "unavailable" (cannot be bought), "have" (on the desk), or null to clear.',
+    input_schema: {
+      type: 'object' as const,
+      properties: { slot: { type: 'string' }, status: { type: ['string', 'null'], enum: ['unavailable', 'have', null] } },
+      required: ['slot', 'status'],
+    },
+  },
+  {
+    name: 'check_robot',
+    description:
+      'Run the robot and check it as something to build: every piece sourced, motors strong enough, voltages, print bed, staying upright. ' +
+      'Also returns the parts list with each slot and its state. Call it before telling the user a robot is ready.',
+    input_schema: {
+      type: 'object' as const,
+      properties: { seconds: { type: 'number', description: 'Simulated seconds to run first (default 8)' } },
+      required: [],
+    },
+  },
 ];
 
 export interface ToolContext {
+  project: ProjectHost;
+  /** Checks against the most recent run. */
+  runChecks: () => Promise<Check[]>;
   getState: () => {
     files: Record<string, string>;
     info: SimInfo | null;
@@ -142,6 +225,15 @@ export interface ToolContext {
   writeFile: (path: string, content: string) => Promise<void>;
   initSim: (autoStart: boolean) => Promise<SimInfo>;
   rpc: <T>(msg: { type: 'fastForward'; ticks: number } | { type: 'getTelemetry'; query: TelemetryQuery } | { type: 'validateModel'; xml: string }) => Promise<T>;
+}
+
+function partSummary(f: PartFacts) {
+  return {
+    sizeMm: f.size.map((x) => Number(x.toFixed(1))),
+    massG: Number(f.massG.toFixed(1)),
+    pieces: f.pieces,
+    needsSupportPercent: Math.round(f.overhang * 100),
+  };
 }
 
 function applyStringEdit(current: string, oldString: string, newString: string): string {
@@ -226,7 +318,7 @@ export async function executeTool(
         files: Object.keys(files).sort(),
         project: files['project.json'] ?? null,
         partAssignments: parseManifest(files[MANIFEST_PATH]).assignments,
-        catalog: mergedCatalog(files).map((p) => ({
+        catalog: ctx.project.parts().map((p) => ({
           id: p.id,
           name: p.name,
           category: p.category,
@@ -245,6 +337,86 @@ export async function executeTool(
       const path = `part.${record.id}.json`;
       await ctx.writeFile(path, JSON.stringify(record, null, 2) + '\n');
       return JSON.stringify({ ok: true, path, id: record.id });
+    }
+
+    case 'create_robot': {
+      const spec = normalizeSpec({
+        family: String(input.family) as FamilyId,
+        params: (input.params ?? {}) as Record<string, number>,
+        motor: typeof input.motor === 'string' ? input.motor : undefined,
+      });
+      const { robot, built } = await createRobot(ctx.project, spec);
+      return JSON.stringify({
+        ok: true,
+        name: robot.name,
+        params: spec.params,
+        motor: spec.motor,
+        printed: Object.fromEntries(Object.entries(built).map(([id, b]) => [id, partSummary(b.facts)])),
+        slots: slotsOf(ctx.project).map((s) => s.key),
+      });
+    }
+
+    case 'choose_part': {
+      const result = await choosePart(ctx.project, String(input.slot ?? ''), input.part_id === null ? null : String(input.part_id ?? ''), {
+        alsoSame: input.all_matching === true,
+      });
+      return JSON.stringify({ ok: true, ...result });
+    }
+
+    case 'design_part': {
+      const files = ctx.project.files();
+      const id = typeof input.id === 'string' && input.id ? input.id : '';
+      const old = id ? parseDesignMeta(files[designMetaPath(id)], id) : null;
+      const template = templateById(typeof input.template === 'string' ? input.template : undefined);
+      const script = typeof input.script === 'string' ? input.script : (template?.script ?? (id ? files[designScriptPath(id)] : undefined));
+      if (!script) throw new Error('give a template or a script to start a new part');
+      const name = String(input.name ?? old?.name ?? template?.name ?? 'Part');
+      const number = (x: unknown, fallback: number) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
+      const meta: DesignMeta = {
+        version: 1,
+        id: old ? id : freeDesignId(files, id || name),
+        name,
+        purpose: String(input.purpose ?? old?.purpose ?? template?.purpose ?? ''),
+        ...(typeof input.script !== 'string' && (template?.id ?? old?.template) ? { template: template?.id ?? old?.template } : {}),
+        material: (typeof input.material === 'string' && input.material in MATERIALS ? input.material : (old?.material ?? 'pla')) as MaterialId,
+        infill: number(input.infill, old?.infill ?? 20),
+        wall: number(input.wall, old?.wall ?? 1.2),
+        params: { ...(template || typeof input.script === 'string' ? {} : old?.params), ...((input.params ?? {}) as Record<string, number>) },
+      };
+      const part = await saveDesign(ctx.project, meta, script);
+      const slot = typeof input.slot === 'string' ? input.slot : '';
+      if (slot) {
+        if (!slotsOf(ctx.project).some((s) => s.key === slot)) throw new Error(`the robot has no slot "${slot}"; the part was saved on its own as "${meta.id}"`);
+        await useDesign(ctx.project, slot, meta.id);
+      }
+      return JSON.stringify({ ok: true, id: meta.id, fitted: slot || null, params: part.values, ...partSummary(part.facts) });
+    }
+
+    case 'set_sourcing': {
+      const status = input.status === 'unavailable' || input.status === 'have' ? input.status : null;
+      await setStatus(ctx.project, String(input.slot ?? ''), status);
+      return JSON.stringify({ ok: true });
+    }
+
+    case 'check_robot': {
+      const seconds = Math.min(Math.max(Number(input.seconds) || 8, 0.5), 60);
+      const info = await ctx.initSim(false);
+      const run = await ctx.rpc<FastForwardResult>({ type: 'fastForward', ticks: Math.round(seconds / info.controlDt) });
+      const slots = slotsOf(ctx.project);
+      const cost = shoppingList(slots, ctx.project.parts());
+      return JSON.stringify({
+        completed: run.completed,
+        scriptError: run.scriptError,
+        simTime: run.simTime,
+        checksum: run.checksum,
+        checks: await ctx.runChecks(),
+        effortPeak: run.summary?.effortPeak,
+        bodies: run.summary?.bodies,
+        slots: slots.map((s) => ({ slot: s.key, state: s.state, part: s.partId ?? s.designId ?? (s.meshFiles[0] || null) })),
+        designs: designIds(ctx.project.files()),
+        knownCostUsd: cost.totalUsd,
+        unpricedItems: cost.unpriced,
+      });
     }
 
     default:

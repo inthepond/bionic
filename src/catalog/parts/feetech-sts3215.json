@@ -9,15 +9,30 @@
     "stall torque": "30 kg.cm (2.94 N.m) at 12 V",
     "operating voltage": "7.4-12 V (per variant)",
     "position feedback": "12-bit magnetic encoder",
-    "telemetry": "position, speed, load, voltage, current, temperature"
+    "telemetry": "position, speed, load, voltage, current, temperature",
+    "weight": "55 g",
+    "dimensions": "45.2 x 24.7 x 35 mm",
+    "output shaft": "25T spline, 5.9 mm outside diameter"
   },
-  "interfaces": ["TTL serial bus (daisy-chain)"],
+  "interfaces": [
+    "TTL serial bus (daisy-chain)"
+  ],
   "priceUsd": 15,
   "priceNote": "typical street price per unit",
   "sources": [
-    { "label": "ServoDatabase: STS3215", "url": "https://servodatabase.com/servo/feetech/sts3215" },
-    { "label": "Seeed Studio product page", "url": "https://www.seeedstudio.com/Bus-Servo-Motors-High-Torque-Feetech-STS3215-p-6539.html" }
+    {
+      "label": "ServoDatabase: STS3215",
+      "url": "https://servodatabase.com/servo/feetech/sts3215"
+    },
+    {
+      "label": "Seeed Studio product page",
+      "url": "https://www.seeedstudio.com/Bus-Servo-Motors-High-Torque-Feetech-STS3215-p-6539.html"
+    },
+    {
+      "label": "Feetech ST-3215-C046 specification (PDF)",
+      "url": "https://akizukidenshi.com/goodsaffix/ST-3215-C046%20SEPC.pdf"
+    }
   ],
-  "provenance": "Research pass July 2026, cross-checked against ServoDatabase and the Seeed Studio listing. 7.4 V and 12 V variants exist; torque figure is the 12 V variant.",
+  "provenance": "Research pass July 2026, cross-checked against ServoDatabase and the Seeed Studio listing. 7.4 V and 12 V variants exist; torque figure is the 12 V variant. Size, weight and spline added 2026-12-29 from Feetech's own ST-3215-C046 specification sheet; the case is the same across variants.",
   "notes": "Used by the HuggingFace LeRobot SO-ARM100/SO-101 open-source arms."
 }

@@ -32,9 +32,18 @@ const SO_ARM_CONTROL = `// SO-ARM100 demo: wave between the home pose and a reac
 
 var HOME = { Rotation: 0, Pitch: -1.57, Elbow: 1.57, Wrist_Pitch: 1.57, Wrist_Roll: -1.57, Jaw: 0 };
 
+var WAKE = 3; // seconds to ease from wherever the arm starts to the home pose
+var from = null;
+
 function control(t, obs) {
-  var blend = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.15 * t);
-  return {
+  if (!from) {
+    from = {};
+    for (var name in HOME) from[name] = obs.joints[name].pos;
+  }
+  var u = Math.min(1, t / WAKE);
+  u = u * u * (3 - 2 * u);
+  var blend = 0.5 - 0.5 * Math.cos(2 * Math.PI * 0.15 * Math.max(0, t - WAKE));
+  var goal = {
     Rotation: HOME.Rotation + 0.9 * blend,
     Pitch: HOME.Pitch + 0.7 * blend,
     Elbow: HOME.Elbow - 0.6 * blend,
@@ -42,6 +51,8 @@ function control(t, obs) {
     Wrist_Roll: HOME.Wrist_Roll,
     Jaw: 0.6 * blend,
   };
+  for (var key in goal) goal[key] = from[key] + (goal[key] - from[key]) * u;
+  return goal;
 }
 `;
 

@@ -24,6 +24,7 @@
         "lidar-2d",
         "lidar-3d",
         "depth-camera",
+        "camera",
         "mcu",
         "sbc",
         "ai-edge",

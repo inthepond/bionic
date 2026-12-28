@@ -1,0 +1,34 @@
+{
+  "id": "meanwell-gst60a12",
+  "name": "Mean Well GST60A12-P1J",
+  "manufacturer": "Mean Well",
+  "category": "power",
+  "kind": "psu",
+  "summary": "60 W desktop adapter with a 12 V barrel plug; enough for a small arm of 12 V bus servos and safer than an open-frame supply.",
+  "specs": {
+    "output voltage": "12 V",
+    "output current": "5 A max",
+    "output power": "60 W",
+    "input": "90-264 V AC, IEC C14 inlet",
+    "plug": "2.1 mm barrel, centre positive",
+    "dimensions": "125 x 50 x 31.5 mm"
+  },
+  "interfaces": [
+    "2.1 mm barrel jack"
+  ],
+  "sources": [
+    {
+      "label": "Mean Well catalogue, GST60A series",
+      "url": "https://www.meanwell.com/catalog/product/files/basic-html/page59.html"
+    },
+    {
+      "label": "DigiKey: GST60A12-P1J",
+      "url": "https://www.digikey.com/en/products/detail/mean-well-usa-inc/GST60A12-P1J/7703712"
+    },
+    {
+      "label": "Master Electronics: GST60A12-P1J",
+      "url": "https://masterelectronics.com/en/mean-well/gst60a12p1j-48236333.html"
+    }
+  ],
+  "provenance": "Checked 2026-12-29 against the Mean Well catalogue page and two distributor listings. No US price recorded because none of the pages read stated one."
+}

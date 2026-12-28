@@ -8,6 +8,7 @@ export type PartKind =
   | 'lidar-2d'
   | 'lidar-3d'
   | 'depth-camera'
+  | 'camera'
   | 'mcu'
   | 'sbc'
   | 'ai-edge'
@@ -23,6 +24,7 @@ export const KIND_TO_CATEGORY: Record<PartKind, PartCategory> = {
   'lidar-2d': 'sensing',
   'lidar-3d': 'sensing',
   'depth-camera': 'sensing',
+  camera: 'sensing',
   mcu: 'compute',
   sbc: 'compute',
   'ai-edge': 'compute',

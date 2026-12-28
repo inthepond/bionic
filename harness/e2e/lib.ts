@@ -37,8 +37,13 @@ export async function startAppServer(): Promise<AppServer> {
 }
 
 export function launchBrowser(): Promise<Browser> {
-  // playwright-core bundles no browser; drive the installed Chrome.
-  return chromium.launch({ channel: 'chrome', headless: true });
+  // playwright-core bundles no browser; drive the installed Chrome. Software
+  // rendering keeps the suite working on machines without a GPU (CI).
+  return chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
 }
 
 export interface AppPage {
@@ -54,9 +59,13 @@ export interface AppPage {
 export async function newAppPage(
   browser: Browser,
   baseUrl: string,
-  opts: { apiKey?: boolean } = {},
+  opts: { apiKey?: boolean; fresh?: boolean; phone?: boolean } = {},
 ): Promise<AppPage> {
-  const context = await browser.newContext();
+  const context = await browser.newContext(
+    opts.phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } },
+  );
+  // Most tests start inside the workspace; `fresh` keeps the first-visit screen.
+  if (!opts.fresh) await context.addInitScript(() => localStorage.setItem('bionic.started', 'yes'));
   if (opts.apiKey) {
     await context.addInitScript(() => {
       localStorage.setItem('bionic.apiKey', 'sk-ant-e2e-test-key');

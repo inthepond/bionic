@@ -18,10 +18,16 @@
   "interfaces": [
     "TTL multidrop bus"
   ],
+  "priceUsd": 27.49,
+  "priceNote": "ROBOTIS US store, checked December 2026",
   "sources": [
     {
       "label": "ROBOTIS e-Manual: XL330-M288",
       "url": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/"
+    },
+    {
+      "label": "ROBOTIS US store: XL330-M288-T",
+      "url": "https://www.robotis.us/dynamixel-xl330-m288-t/"
     }
   ],
   "provenance": "Imported 2026-07-07 from ROBOTIS-GIT/emanual _data/dxl_x_info.yml by harness/importDynamixel.ts.",

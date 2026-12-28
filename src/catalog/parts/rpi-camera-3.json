@@ -1,0 +1,35 @@
+{
+  "id": "rpi-camera-3",
+  "name": "Raspberry Pi Camera Module 3",
+  "manufacturer": "Raspberry Pi",
+  "category": "sensing",
+  "kind": "camera",
+  "summary": "Small autofocus camera board for Raspberry Pi computers; light enough to ride on a moving head.",
+  "specs": {
+    "sensor": "Sony IMX708, 11.9 megapixels",
+    "field of view": "75 degrees diagonal (120 degrees on the Wide version)",
+    "dimensions": "25 x 24 x 11.5 mm",
+    "weight": "4 g",
+    "availability": "in production until at least January 2030"
+  },
+  "interfaces": [
+    "CSI ribbon cable (15-pin, 1 mm)"
+  ],
+  "priceUsd": 25,
+  "priceNote": "standard version list price",
+  "sources": [
+    {
+      "label": "Raspberry Pi: Camera Module 3",
+      "url": "https://www.raspberrypi.com/products/camera-module-3/"
+    },
+    {
+      "label": "Camera Module 3 product brief (PDF)",
+      "url": "https://cdn.sparkfun.com/assets/c/b/3/a/1/Camera_Module_3_Product_Brief.pdf"
+    },
+    {
+      "label": "element14: Camera Module 3 specifications",
+      "url": "https://community.element14.com/products/raspberry-pi/w/documents/27955/looking-sharp-new-raspberry-pi-camera-module-3-with-auto-focus"
+    }
+  ],
+  "provenance": "Checked 2026-12-29 against the Raspberry Pi product page, the product brief and the element14 comparison table."
+}

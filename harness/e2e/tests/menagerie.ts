@@ -1,7 +1,7 @@
 /**
  * Menagerie import: loading SO-ARM100 from the toolbar writes files + binary
  * meshes into OPFS, the engine compiles MJCF through the MuJoCo VFS, the
- * component tree shows the vendored robot with its part assignments, and a
+ * parts list shows the vendored robot with its motors, and a
  * replay with embedded mesh assets still verifies in Node.
  */
 import type { Browser } from 'playwright-core';
@@ -15,7 +15,8 @@ export async function run(browser: Browser, baseUrl: string): Promise<void> {
   try {
     const { page } = app;
 
-    await page.selectOption('.robot-select', 'trs_so_arm100');
+    await page.click('.menu >> text=File');
+    await page.click('[data-robot="trs_so_arm100"] button');
     await untilState(
       page,
       (s) => s.actuatorNames.includes('Rotation') && s.simStatus === 'running',
@@ -32,10 +33,10 @@ export async function run(browser: Browser, baseUrl: string): Promise<void> {
       'robot load recorded as an undoable checkpoint',
     );
 
-    // The component tree renders the new model with its part badges.
+    // The parts list follows the new model.
     const tree = await page.textContent('.left-col');
-    expect(tree && tree.includes('Rotation'), 'component tree shows the arm joints/actuators');
-    expect(tree && tree.includes('Feetech STS3215'), 'part badges show the STS3215 assignment');
+    expect(tree && tree.includes('Rotation'), "parts list shows the arm's pieces");
+    expect(tree && tree.includes('Feetech STS3215'), 'parts list shows the STS3215 motors');
 
     // Replay with embedded binary assets round-trips through the Node verifier.
     await storeAction(page, 's.pause()');

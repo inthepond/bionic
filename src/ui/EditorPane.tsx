@@ -1,12 +1,13 @@
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
+import { python } from '@codemirror/lang-python';
 import { xml } from '@codemirror/lang-xml';
-import { oneDark } from '@codemirror/theme-one-dark';
 import { useAppStore } from '../store';
+import { deepTheme } from './codeTheme';
 
 function extensionsFor(path: string) {
   if (path.endsWith('.xml')) return [xml()];
-  if (path.endsWith('.json')) return [javascript()];
+  if (path.endsWith('.py')) return [python()];
   return [javascript()];
 }
 
@@ -15,17 +16,25 @@ export function EditorPane() {
   const content = useAppStore((s) => s.files[s.activeFile] ?? '');
   const updateFile = useAppStore((s) => s.updateFile);
   const run = useAppStore((s) => s.run);
+  const paths = useAppStore((s) => Object.keys(s.files).filter((p) => !p.startsWith('assets/')).sort().join('\n')).split('\n');
+  const openFile = useAppStore((s) => s.openFile);
 
   return (
     <div className="editor-pane">
       <div className="editor-header">
-        <span>{activeFile}</span>
-        <span className="editor-hint">edits auto-save; press Run to apply to the sim</span>
+        <span className="editor-file">{activeFile}</span>
+        {/* Phones have no room for the file list. */}
+        <select className="file-select" aria-label="File" value={activeFile} onChange={(e) => openFile(e.target.value)}>
+          {paths.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        <span className="editor-hint">Saved as you type. Restart to run it.</span>
       </div>
       <div className="editor-scroll">
         <CodeMirror
           value={content}
-          theme={oneDark}
+          theme={deepTheme}
           extensions={extensionsFor(activeFile)}
           onChange={(value) => updateFile(activeFile, value)}
           onKeyDown={(e) => {
@@ -35,7 +44,6 @@ export function EditorPane() {
             }
           }}
           basicSetup={{ lineNumbers: true, foldGutter: true }}
-          style={{ fontSize: 13 }}
         />
       </div>
     </div>

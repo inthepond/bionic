@@ -1,0 +1,20 @@
+{
+  "part:bracket": "d41dc0d4fedd2160",
+  "part:link": "944ef70d31b000f8",
+  "part:wheel": "daf742289f670c13",
+  "part:case": "5fe9062af9f45827",
+  "part:jaw": "904b6804a9c24566",
+  "part:foot": "b4d3887c44d027fb",
+  "part:blank": "e172d1a3cb37bad3",
+  "part:base": "b77f2b2544bf0da2",
+  "part:shoulder": "88a8f7c9f106ffbe",
+  "part:palm": "2de271fa37b17480",
+  "part:tip": "11a0d6b51a706794",
+  "part:thigh": "d7b0a4834a8f8ed4",
+  "part:chassis": "7897ca82f40f5606",
+  "part:head": "62b9b2db192951f8",
+  "robot:arm": "257d78dbc722d851",
+  "robot:walker": "efe31c118c068746",
+  "robot:rover": "e5ba652c37be28fb",
+  "robot:head": "ba6cf9f8b556ba0d"
+}
