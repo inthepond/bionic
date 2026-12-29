@@ -7,7 +7,7 @@ The aim: anyone can go from an idea to a robot on their desk, and the parts list
 | Step | Today | Missing |
 |---|---|---|
 | **Describe it** | Four robot types from plain words. Anything else on a ChatGPT or Claude plan you already have. | A try-out for people with no plan |
-| **See it move** | Deterministic simulation, checked by hash | Better walking, tasks to try the robot on |
+| **See it move** | Deterministic simulation, checked by hash. Obstacles and six ready-made places, by hand or in plain words | Better walking, robots that sense what is in the way, tasks with a score |
 | **Source it** | 52 real parts with sources, 6 with prices | Live prices and stock, more makers |
 | **Make it** | Any piece as an editable part, 3MF and STL | STEP files, stress check, prints that need less support |
 | **Check it** | Motors, voltage, print bed, balance | Cable and screw fit, heat, battery life |
@@ -27,6 +27,8 @@ The aim: anyone can go from an idea to a robot on their desk, and the parts list
 
 ## Later
 
+- Distance sensors as parts, so a robot can steer around what is in its way. The surroundings are there; the starter scripts are blind to them.
+- Hills and scanned rooms. Obstacles are plain shapes today; MuJoCo can take a height map or a mesh.
 - More robot types: biped, two arms on a base, pan and tilt for a phone. Each is one function in `src/core/robots/generate.ts`.
 - A shared library of parts people have printed and tested, with photos.
 - STEP export, which needs a different solid kernel (OpenCascade) beside the current one.

@@ -113,6 +113,25 @@ class Actor {
     await this.moveTo(px(to), b.y + b.height / 2, s);
     await this.page.mouse.up();
   }
+  /** Where to grab something in the 3D view: tried out without moving the filmed mouse. */
+  async handle(): Promise<{ x: number; y: number }> {
+    const at = await this.page.evaluate(() => {
+      const canvas = document.querySelector('.viewport canvas')!;
+      const b = canvas.getBoundingClientRect();
+      const hits: { x: number; y: number }[] = [];
+      // The last one is an empty corner, so nothing stays lit up.
+      const tries: [number, number][] = [];
+      for (let y = b.top + b.height * 0.3; y < b.bottom - 20; y += 9) for (let x = b.left + 20; x < b.right - 20; x += 9) tries.push([x, y]);
+      tries.push([b.left + 4, b.top + 4]);
+      for (const [x, y] of tries) {
+        canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+        if (document.body.style.cursor === 'grab') hits.push({ x, y });
+      }
+      return hits[Math.floor(hits.length / 2)] ?? null;
+    });
+    if (!at) throw new Error('nothing in the view can be dragged');
+    return at;
+  }
   async idle() {
     await this.page.waitForFunction(() => !document.querySelector('.chat-input')?.textContent?.includes('Stop'), null, { timeout: 120_000 });
   }
@@ -123,6 +142,8 @@ interface Film {
   /** Window size, and the part of it to show. */
   view?: { width: number; height: number };
   clip?: { x: number; y: number; width: number; height: number };
+  /** The camera moves for most of it, which would make a very large file: smaller, fewer pictures and colours. */
+  moving?: boolean;
   /** Extra setup that is not filmed. */
   before?(a: Actor): Promise<void>;
   play(a: Actor, port: number): Promise<void>;
@@ -168,6 +189,42 @@ const FILMS: Film[] = [
       await a.wait(1.5);
       await a.click('.studio-title .link-btn', 0.5);
       await a.wait(2.4);
+    },
+  },
+  {
+    name: 'environment',
+    view: { width: 1200, height: 720 },
+    clip: { x: 0, y: 56, width: 910, height: 664 },
+    moving: true,
+    async before(a) {
+      await a.page.click('.start-robot:has-text("Rover")');
+      await a.page.waitForSelector('.checks:has-text("Every check")', { timeout: 120_000 });
+      await a.page.click('.arrange-open');
+      await a.moveTo(620, 640, 0.1);
+      await a.wait(0.8);
+    },
+    async play(a) {
+      await a.wait(0.4);
+      await a.click('[data-shape=box]', 0.6);
+      await a.page.waitForSelector('.arrange-thing');
+      // The rover drives up to the box and stops, and so does the camera that follows it.
+      await a.wait(2.3);
+      const box = await a.handle();
+      await a.moveTo(box.x, box.y, 0.4);
+      await a.page.mouse.down();
+      await a.moveTo(box.x + 70, box.y - 75, 0.7);
+      await a.page.mouse.up();
+      await a.wait(1.5);
+      await a.click('.arrange-thing >> text=Done', 0.5);
+      await a.click('.arrange >> text="Obstacle course"', 0.4);
+      await a.moveTo(620, 690, 0.5);
+      await a.wait(3);
+      await a.click('#arrange-ask', 0.5);
+      await a.type('a maze', 0.05);
+      await a.page.keyboard.press('Enter');
+      await a.moveTo(620, 690, 0.4);
+      await a.idle();
+      await a.wait(2.2);
     },
   },
   {
@@ -272,6 +329,8 @@ async function film(browser: Browser, f: Film): Promise<void> {
   const page = await context.newPage();
   page.on('pageerror', (e) => console.error(`  page error: ${e.message}`));
   const cdp = await context.newCDPSession(page);
+  // Some versions of Chrome take the height of a window frame off the size asked for.
+  await cdp.send('Emulation.setDeviceMetricsOverride', { ...(f.view ?? VIEW), deviceScaleFactor: 1, mobile: false });
   await cdp.send('Animation.enable');
   await cdp.send('Animation.setPlaybackRate', { playbackRate: SLOW });
   await page.goto(host.url);
@@ -309,15 +368,17 @@ async function film(browser: Browser, f: Film): Promise<void> {
   mkdirSync(out, { recursive: true });
   const gif = join(out, `${f.name}.gif`);
   const input = ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt')];
-  const shape = `fps=${FPS},scale=${OUT_WIDTH}:-2:flags=lanczos`;
+  const [width, fps] = f.moving ? [680, 10] : [OUT_WIDTH, FPS];
+  const shape = `fps=${fps},scale=${width}:-2:flags=lanczos`;
   const gifski = process.env.GIFSKI ?? 'gifski';
   if (spawnSync(gifski, ['--version']).status === 0) {
     execFileSync('ffmpeg', [...input, '-vf', shape, join(frames, 'e%05d.png')]);
     const even = readdirSync(frames).filter((n) => n.startsWith('e')).sort().map((n) => join(frames, n));
     // Without --width, gifski halves large pictures.
-    execFileSync(gifski, ['--width', String(OUT_WIDTH), '--fps', String(FPS), '--quality', process.env.QUALITY ?? '80', '-o', gif, ...even], { stdio: 'ignore' });
+    execFileSync(gifski, ['--width', String(width), '--fps', String(fps), '--quality', process.env.QUALITY ?? '80', '-o', gif, ...even], { stdio: 'ignore' });
   } else {
-    execFileSync('ffmpeg', [...input, '-vf', `${shape},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, gif]);
+    const [soften, colors, dither] = f.moving ? ['hqdn3d=3:3:6:6,', 64, 'none'] : ['', 256, 'bayer:bayer_scale=4'];
+    execFileSync('ffmpeg', [...input, '-vf', `${soften}${shape},split[a][b];[a]palettegen=max_colors=${colors}:stats_mode=diff[p];[b][p]paletteuse=dither=${dither}:diff_mode=rectangle`, gif]);
   }
   const length = seconds(taken.at(-1)!.at);
   console.log(`${f.name}.gif  ${length.toFixed(1)} s, ${(taken.length / length).toFixed(0)} pictures a second, ${(statSync(gif).size / 1e6).toFixed(2)} MB`);
