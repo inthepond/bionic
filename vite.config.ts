@@ -5,12 +5,14 @@ import react from '@vitejs/plugin-react';
 /**
  * Pyodide loads its own runtime files at runtime (never bundled); copy them
  * out of the pinned npm package into public/pyodide so both the dev server
- * and the static build serve them from /pyodide/.
+ * and the static build serve them from /pyodide/. This runs in `config`, the
+ * first hook: Vite lists the public folder once when the server starts, and a
+ * file copied after that is not served on the first run of a fresh clone.
  */
 function pyodideAssets(): Plugin {
   return {
     name: 'bionic-pyodide-assets',
-    buildStart() {
+    config() {
       mkdirSync('public/pyodide', { recursive: true });
       for (const f of [
         'pyodide.mjs',
