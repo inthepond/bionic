@@ -14,7 +14,7 @@ Decisions made while you were asleep. Delete each one as you settle it.
 8. **Two GitHub workflows.** `ci` runs on push. `pages` publishes the app and only runs when you press the button.
 9. **The package is now `@inthepond/bionic`** and still marked private. `bionic` on npm belongs to someone else, so never tell people to run `npx bionic`. Everything moved to devDependencies, because the started app is prebuilt and the host has none.
 10. **`design.<id>.*` files now appear in the project.** Old projects open unchanged; their manifest is upgraded when it is next saved.
-11. **The logo is my pick of three.** `src/ui/logoShapes.ts` holds the shapes and `npm run brand` redraws every file from them, so changing direction is one file.
+11. **The logo is settled.** Dekko chose direction A, the b as a printed link, on 30 December. `src/ui/logoShapes.ts` holds the shapes and `npm run brand` redraws every file from them, so a tweak is one file.
 12. **The claude.ai page stays private.** Your call, 29 December. The code for it (`claudeHost.ts`) is still there and does nothing anywhere else.
 
 # Earlier notes
