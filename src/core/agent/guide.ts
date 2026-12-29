@@ -164,7 +164,7 @@ async function route(text: string, host: AgentHost, say: (t: string) => void, to
     return say(
       [
         scene.said,
-        [run.completed === false ? `The script stopped with an error: ${String(run.scriptError)}` : '', moved ? `In 10 simulated seconds: ${moved.level === 'pass' ? '' : `${moved.title.toLowerCase()}. `}${moved.detail}` : '', pushed.length ? `It pushed ${pushed.join(', ')}.` : ''].filter(Boolean).join(' '),
+        [run.completed === false ? `The script stopped with an error: ${String(run.scriptError)}` : '', moved ? `In 10 simulated seconds: ${moved.level === 'pass' ? '' : `${moved.title.toLowerCase()}. `}${moved.level === 'pass' ? moved.detail.replace(/^It /, 'it ') : moved.detail}` : '', pushed.length ? `It pushed ${pushed.join(', ')}.` : ''].filter(Boolean).join(' '),
         others.length ? checksLine(others) : '',
         done.environment && (done.environment as unknown[]).length ? 'Press Environment above the robot to move things about or change their size.' : '',
       ].filter(Boolean).join('\n\n'),

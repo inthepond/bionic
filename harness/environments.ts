@@ -255,6 +255,13 @@ await section('obstacles do something', async () => {
   old.text['robot.xml'] = old.text['robot.xml'].replace(/contype="2"/g, 'contype="0"');
   await edit(old, { add: [{ shape: 'box', name: 'beam', pos: [0.3, 0, 0.04], size: { length: 0.02, width: 0.5, height: 0.02 } }] });
   ok((await run(old, 12)).hash === beam.hash, 'also for a robot saved before there were obstacles');
+  // "Put a ramp in front of it" is on a button. The first thing people try should not topple the robot.
+  for (const shape of ['ramp', 'steps', 'bump', 'patch']) {
+    const w = copyOf(robots.walker);
+    await edit(w, { add: [{ shape }] });
+    const { last, tilt } = await run(w, 14);
+    ok(tilt < 30 && last.bodies.trunk[0] > 1.2, `the walker gets past a default ${shape} (${last.bodies.trunk[0].toFixed(2)} m, ${tilt.toFixed(0)} degrees)`);
+  }
   const h = copyOf(robots.walker);
   await edit(h, { add: [{ shape: 'ramp', pos: [0.5, 0], size: { length: 0.5, height: 0.03 } }] });
   const engine = await SimEngine.create({ ...modelSource(h.text, h.assets), script: h.text['main.control.js'], seed: 42, decimation: 10 }, () => {});
@@ -323,7 +330,7 @@ await section('the guide understands plain requests', () => {
   ok(edit('remove the ramp', there) === '{"remove":["ramp_1"]}', 'one thing goes');
   ok(edit('take away the boxes', there) === '{"remove":["box_1","box_2"]}', 'or all of a kind');
   ok(edit('clear the obstacles', there) === '{"preset":"empty"}', 'or everything');
-  ok(edit('make the ramp steeper', there) === '{"change":[{"name":"ramp_1","size":{"height":0.042}}]}', `or it changes (${edit('make the ramp steeper', there)})`);
+  ok(edit('make the ramp steeper', there) === '{"change":[{"name":"ramp_1","size":{"height":0.028}}]}', `or it changes (${edit('make the ramp steeper', there)})`);
   ok(edit('clear the obstacles') === 'null', 'nothing to clear on a bare floor');
 });
 

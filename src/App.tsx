@@ -12,6 +12,7 @@ import { PartsPanel } from './ui/PartsPanel';
 import { PartStudio } from './ui/PartStudio';
 import { StartScreen } from './ui/StartScreen';
 import { ChecksPill } from './ui/ChecksPill';
+import { EnvironmentButton, EnvironmentPanel } from './ui/EnvironmentPanel';
 
 const TABS: { id: MobileTab; name: string }[] = [
   { id: 'robot', name: 'Robot' },
@@ -43,6 +44,7 @@ export default function App() {
   const view = useAppStore((s) => s.view);
   const tab = useAppStore((s) => s.mobileTab);
   const selected = useAppStore((s) => s.selected);
+  const arrangeOpen = useAppStore((s) => s.arranging);
   const simError = useAppStore((s) => s.simError);
   const storeKind = useAppStore((s) => s.storeKind);
   const boot = useAppStore((s) => s.boot);
@@ -66,6 +68,7 @@ export default function App() {
   }
 
   const studio = view === 'build' && selected !== null;
+  const arranging = arrangeOpen && view === 'build' && !studio;
   return (
     <div className={`app view-${view} tab-${tab}${started ? '' : ' at-start'}`}>
       <Toolbar />
@@ -73,7 +76,7 @@ export default function App() {
         <StartScreen />
       ) : (
         <div className="workspace">
-          <aside className="left-col">
+          <aside className="left-col" inert={arranging}>
             {view === 'build' ? (
               <PartsPanel />
             ) : (
@@ -87,6 +90,7 @@ export default function App() {
             <Viewport hidden={studio} />
             {studio && <PartStudio />}
             {view === 'build' && !studio && <ChecksPill />}
+            {view === 'build' && !studio && <EnvironmentButton />}
             {view === 'build' && simError && !studio && <p className="sim-error">{simError}</p>}
             {view === 'code' && (
               <>
@@ -95,6 +99,7 @@ export default function App() {
               </>
             )}
           </main>
+          {arranging && <EnvironmentPanel />}
           <aside className="right-col">
             <ChatPanel />
           </aside>

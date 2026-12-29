@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAppStore } from '../store';
 import { MANIFEST_PATH, parseManifest, type RobotManifest } from '../core/project/manifest';
+import { SCENE_PATH, sceneObjects } from '../core/project/scene';
 import { buildFeatures } from '../core/spec/features';
 import { formatPrice, mergedCatalog, partById } from '../catalog';
 import type { PartRecord } from '../catalog/types';
@@ -190,6 +191,27 @@ function FeatureRows() {
   );
 }
 
+/** What stands around the robot, from scene.xml. Pressing one opens it above the robot, where it can be moved. */
+function Surroundings() {
+  const xml = useAppStore((s) => s.files[SCENE_PATH]);
+  const things = useMemo(() => sceneObjects(xml), [xml]);
+  if (things.length === 0) return null;
+  const { arrange, pick } = useAppStore.getState();
+  return (
+    <Group label="environment">
+      {things.map((t) => (
+        <button key={t.name} type="button" className="ctree-leaf ctree-selectable" onClick={() => { arrange(true); pick(t.name); }}>
+          <span className="ctree-row">
+            <span className="ctree-kind">{t.movable ? 'loose' : 'fixed'}</span>
+            <span className="ctree-label">{t.name}</span>
+            <span className="ctree-detail">{t.spec?.shape ?? 'by hand'}</span>
+          </span>
+        </button>
+      ))}
+    </Group>
+  );
+}
+
 export function ComponentTree() {
   const files = useAppStore((s) => s.files);
   const selectedKey = useAppStore((s) => s.selected);
@@ -248,6 +270,7 @@ export function ComponentTree() {
             ))}
           </Group>
         ))}
+        <Surroundings />
       </div>
     </div>
   );

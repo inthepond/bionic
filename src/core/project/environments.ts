@@ -54,7 +54,7 @@ export const ENVIRONMENTS: Environment[] = [
       { shape: 'box', name: 'crate_1', pos: [0.78, 0.3], size: { length: 0.05, width: 0.05, height: 0.05 }, movable: true, mass_kg: 0.03 },
       { shape: 'box', name: 'crate_2', pos: [1.15, 0.55], size: { length: 0.05, width: 0.05, height: 0.05 }, movable: true, mass_kg: 0.03 },
       { shape: 'ball', name: 'ball', pos: [0.45, -0.32] },
-      { shape: 'wall', name: 'wall', pos: [0.9, -0.42], size: { length: 0.7 } },
+      { shape: 'wall', name: 'wall', pos: [0.9, 0.72], size: { length: 1 } },
     ],
   },
   {

@@ -72,11 +72,11 @@ export const SHAPE_INFO: Record<ObstacleShape, ShapeInfo> = {
   },
   ramp: {
     label: 'Ramp', hint: 'climbs from its near end to its far end', color: '#7c9a86', canMove: false, loose: false, mass: 0,
-    dims: { length: dim('Length', 0.3, 0.05, 1.5), width: dim('Width', 0.3, 0.05, 1.5), height: dim('Height', 0.03, 0.005, 0.5) },
+    dims: { length: dim('Length', 0.3, 0.05, 1.5), width: dim('Width', 0.3, 0.05, 1.5), height: dim('Height', 0.02, 0.005, 0.5) },
   },
   steps: {
     label: 'Steps', hint: 'three of them, going up', color: '#94877a', canMove: false, loose: false, mass: 0,
-    dims: { length: dim('Length', 0.3, 0.06, 1.5), width: dim('Width', 0.3, 0.05, 1.5), height: dim('Height', 0.03, 0.006, 0.6) },
+    dims: { length: dim('Length', 0.3, 0.06, 1.5), width: dim('Width', 0.3, 0.05, 1.5), height: dim('Height', 0.024, 0.006, 0.6) },
   },
   bump: {
     label: 'Bump', hint: 'a door sill or a cable', color: '#c2a14d', canMove: false, loose: false, mass: 0,

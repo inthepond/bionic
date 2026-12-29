@@ -517,6 +517,9 @@ export const useAppStore = create<AppState>((set, get) => {
     if (local && !plan && get().agentMode === 'chatgpt') set({ agentMode: 'guide' });
   }
 
+  /** Two quick presses on a shape are two shapes: each edit starts from what the last one left. */
+  let sceneQueue: Promise<unknown> = Promise.resolve();
+
   // --- another AI app (Claude, Codex) working in this window ----------------
   let remoteQueue: Promise<unknown> = Promise.resolve();
   let remoteAt = 0;
@@ -637,10 +640,10 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ view });
     },
     setMobileTab(tab) {
-      set({ mobileTab: tab, ...(tab === 'code' ? { view: 'code' } : { view: 'build' }) });
+      set({ mobileTab: tab, ...(tab === 'code' ? { view: 'code' } : { view: 'build' }), ...(tab === 'robot' ? {} : { arranging: false, picked: null }) });
     },
     select(key) {
-      set((s) => ({ selected: key, ...(key && s.mobileTab !== 'robot' ? { mobileTab: 'robot' } : {}) }));
+      set((s) => ({ selected: key, ...(key ? { arranging: false, picked: null } : {}), ...(key && s.mobileTab !== 'robot' ? { mobileTab: 'robot' } : {}) }));
     },
 
     openFile(path) {
@@ -760,17 +763,21 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ picked: name });
     },
 
-    async editEnvironment(label, edit) {
-      let added: string[] = [];
-      // Nudging one thing about is one change to undo, not twenty.
-      const done = await change(label, async () => {
-        ({ added } = await sceneOp(host, compile, edit));
-      }, { merge: edit.change !== undefined, quiet: true });
-      if (done) {
-        const gone = edit.preset !== undefined || edit.remove?.includes(get().picked ?? '');
-        set((s) => ({ picked: added.at(-1) ?? (gone ? null : s.picked) }));
-      }
-      return done;
+    editEnvironment(label, edit) {
+      const next = sceneQueue.then(async () => {
+        let added: string[] = [];
+        // Nudging one thing about is one change to undo, not twenty.
+        const done = await change(label, async () => {
+          ({ added } = await sceneOp(host, compile, edit));
+        }, { merge: edit.change !== undefined, quiet: true });
+        if (done) {
+          const gone = edit.preset !== undefined || edit.remove?.includes(get().picked ?? '');
+          set((s) => ({ picked: added.at(-1) ?? (gone ? null : s.picked) }));
+        }
+        return done;
+      });
+      sceneQueue = next.catch(() => {});
+      return next;
     },
 
     async undo() {
