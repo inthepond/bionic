@@ -1,4 +1,4 @@
-import { SimEngine, loadEngineModule, compileModel, type SimConfig, type TickRecord } from './engine';
+import { SimEngine, tryModel, type SimConfig, type TickRecord } from './engine';
 import type {
   FastForwardResult,
   TelemetryQuery,
@@ -65,7 +65,7 @@ async function init(config: SimConfig): Promise<void> {
   engine = null;
   telemetry = [];
   engine = await SimEngine.create(config, (level, text) => post({ type: 'log', level, text }));
-  post({ type: 'ready', info: engine.info, scene: engine.sceneMeta() });
+  post({ type: 'ready', info: engine.info, scene: engine.sceneMeta(), start: engine.startState() });
   postFrame();
 }
 
@@ -192,20 +192,6 @@ function queryTelemetry(query: TelemetryQuery): { summary: TelemetrySummary | nu
   return { summary, series };
 }
 
-async function validateModel(xml: string): Promise<{ valid: boolean; error?: string; counts?: Record<string, number> }> {
-  const mj = await loadEngineModule();
-  try {
-    // Validate against the same assets the sim runs with, so mesh-referencing
-    // MJCF edits compile exactly as they will at run time.
-    const model = compileModel(mj, xml, lastConfig?.assets);
-    const counts = { bodies: model.nbody, joints: model.njnt, geoms: model.ngeom, actuators: model.nu, sensors: model.nsensor };
-    model.delete();
-    return { valid: true, counts };
-  } catch (e) {
-    return { valid: false, error: e instanceof Error ? e.message : String(e) };
-  }
-}
-
 self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data;
   try {
@@ -234,8 +220,8 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       case 'getTelemetry':
         post({ type: 'rpcResult', id: msg.id, ok: true, data: queryTelemetry(msg.query) });
         break;
-      case 'validateModel':
-        post({ type: 'rpcResult', id: msg.id, ok: true, data: await validateModel(msg.xml) });
+      case 'compile':
+        post({ type: 'rpcResult', id: msg.id, ok: true, data: await tryModel(msg.modelXml, msg.assets) });
         break;
     }
   } catch (e) {

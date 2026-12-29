@@ -38,6 +38,7 @@ export const MCP_INSTRUCTIONS =
   'Bionic is a robot design tool open in a browser window on this computer. The user watches that window while you work: every tool here changes or reads the robot they are looking at. ' +
   'Call open_bionic first. It returns the file formats, the part-design API and the current robot. ' +
   'For "a robot dog", "an arm" and the like, start with create_robot, then adapt it. If a part is out of stock or was never made, use set_sourcing, then choose_part or design_part. ' +
+  'To test it against obstacles or in a place such as a maze or a room, use edit_environment, then run it. ' +
   'After a change, run check_robot and report what did not pass. Say something works only if a run showed it. Bionic has no live stock or price data. ' +
   'Everything can be undone in the window.';
 

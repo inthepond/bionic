@@ -6,9 +6,9 @@
  *   npm run test:parts
  *   npm run test:parts -- --update   rewrite harness/parts-golden.json
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { finish, HERE, memoryHost, ok, PARTS, section } from './kit';
 import { runChecks } from '../src/core/bom/checks';
 import { deriveSlots, shoppingList } from '../src/core/bom/slots';
 import { buildPart } from '../src/core/design/build';
@@ -19,41 +19,16 @@ import { buildPack } from '../src/core/pack/pack';
 import { unzipStore, zipStore } from '../src/core/pack/zip';
 import { applyEdits, find, parseXml, setAttrs } from '../src/core/project/mjcf';
 import { MANIFEST_PATH, parseManifest } from '../src/core/project/manifest';
-import { choosePart, createLoosePart, createRobot, deleteDesign, makePartFor, saveDesign, setStatus, slotsOf, type ProjectHost } from '../src/core/project/ops';
+import { choosePart, createLoosePart, createRobot, deleteDesign, makePartFor, saveDesign, setStatus, slotsOf } from '../src/core/project/ops';
 import { TEMPLATE_FILES } from '../src/core/project/template';
 import { FAMILIES, normalizeSpec, type FamilyId } from '../src/core/robots/generate';
 import { familyIn, lengthIn, specFromIdea } from '../src/core/agent/guide';
 import { Fnv1a64 } from '../src/core/sim/checksum';
 import { SimEngine } from '../src/core/sim/engine';
 import { stallTorque, voltageRange, motorBody } from '../src/catalog/specs';
-import type { PartRecord } from '../src/catalog/types';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const partsDir = join(here, '..', 'src', 'catalog', 'parts');
-const PARTS = readdirSync(partsDir).map((f) => JSON.parse(readFileSync(join(partsDir, f), 'utf8')) as PartRecord);
-const goldenPath = join(here, 'parts-golden.json');
+const goldenPath = join(HERE, 'parts-golden.json');
 const update = process.argv.includes('--update');
-
-let failures = 0;
-let passed = 0;
-function ok(cond: unknown, what: string): void {
-  if (cond) passed++;
-  else {
-    failures++;
-    console.error(`  FAIL ${what}`);
-  }
-}
-async function section(name: string, fn: () => Promise<void> | void): Promise<void> {
-  const before = failures;
-  const t = Date.now();
-  try {
-    await fn();
-  } catch (e) {
-    failures++;
-    console.error(`  FAIL ${name}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-  }
-  console.log(`${failures === before ? 'PASS' : 'FAIL'}  ${name}  (${((Date.now() - t) / 1000).toFixed(1)}s)`);
-}
 
 const meta = (id: string, params: Record<string, number> = {}): DesignMeta => ({
   version: 1, id, name: id, purpose: '', material: 'pla', infill: 20, wall: 1.2, params,
@@ -74,21 +49,6 @@ function isWatertight(p: BuiltPart): boolean {
     }
   }
   return [...seen.values()].every((n) => n === 0);
-}
-
-function memoryHost(initial: Record<string, string> = {}): ProjectHost & { text: Record<string, string>; assets: Record<string, Uint8Array> } {
-  const text = { ...initial };
-  const assets: Record<string, Uint8Array> = {};
-  return {
-    text, assets,
-    files: () => text,
-    parts: () => PARTS,
-    build: (m, s) => buildPart(m, s),
-    write: async (files, bin = {}) => {
-      for (const [k, val] of Object.entries(files)) val === null ? delete text[k] : (text[k] = val);
-      for (const [k, val] of Object.entries(bin)) val === null ? delete assets[k] : (assets[k] = val);
-    },
-  };
 }
 
 async function simulate(h: ReturnType<typeof memoryHost>, seconds: number) {
@@ -387,5 +347,4 @@ if (update) {
   });
 }
 
-console.log(`\n${passed} checks passed, ${failures} failed`);
-process.exit(failures > 0 ? 1 : 0);
+finish();

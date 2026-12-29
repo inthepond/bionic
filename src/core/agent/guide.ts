@@ -3,6 +3,8 @@ import { executeTool } from './tools';
 import { suggestMotor, type Check } from '../bom/checks';
 import { shoppingList } from '../bom/slots';
 import { slotsOf } from '../project/ops';
+import { SCENE_PATH, sceneObjects } from '../project/scene';
+import { AROUND, sceneRequest } from './surroundings';
 import { parseManifest, MANIFEST_PATH } from '../project/manifest';
 import { parseProjectConfig } from '../project/template';
 import { familyById, type FamilyId } from '../robots/generate';
@@ -133,6 +135,47 @@ async function route(text: string, host: AgentHost, say: (t: string) => void, to
   const parts = host.project.parts();
   const config = parseProjectConfig(files['project.json']);
   const family = config.robot ? familyById(config.robot.family) : undefined;
+
+  // --- what stands around it -------------------------------------------------
+  const scene = sceneRequest(text, sceneObjects(files[SCENE_PATH]));
+  if (scene === 'blind') {
+    return say(
+      `${GUIDE_LIMIT}. I can put obstacles in the robot's way, but not teach it to deal with them: it has no sensor that sees them, and its script does not look for any. ` +
+        'An AI plan can add a distance sensor and rewrite the script. To see what happens without one, say "put a wall in front of it".',
+    );
+  }
+  if (scene) {
+    // "A rover in a maze" asks for both.
+    const wanted = familyIn(text);
+    const aboutThis = /\b(the|its|it|this|my)\s+(robot|arm|rover|walker|dog|car|legs?|wheels?|head|companion)\b|\bit\b/.test(text);
+    if (wanted && !aboutThis && wanted !== config.robot?.family) await tool('create_robot', { family: wanted, params: specFromIdea(text, wanted) }, familyById(wanted)!.name);
+    const done = await tool('edit_environment', scene.edit as Record<string, unknown>, scene.said.replace(/\.$/, ''));
+    const run = await tool('check_robot', { seconds: 10 }, '10 simulated seconds');
+    const checks = (run.checks ?? []) as Check[];
+    const loose = ((done.environment ?? []) as { name: string; movable: boolean }[]).filter((o) => o.movable);
+    const bodies = (run.bodies ?? {}) as Record<string, { start: number[]; final: number[] }>;
+    const pushed = loose.flatMap(({ name }) => {
+      const b = bodies[name];
+      const far = b ? Math.hypot(b.final[0] - b.start[0], b.final[1] - b.start[1]) : 0;
+      return far > 0.02 ? [`${name.replace(/_/g, ' ')} ${far.toFixed(2)} m`] : [];
+    });
+    const moved = checks.find((c) => c.id === 'upright');
+    const others = checks.filter((c) => c.level !== 'pass' && c.id !== 'upright');
+    return say(
+      [
+        scene.said,
+        [run.completed === false ? `The script stopped with an error: ${String(run.scriptError)}` : '', moved ? `In 10 simulated seconds: ${moved.level === 'pass' ? '' : `${moved.title.toLowerCase()}. `}${moved.detail}` : '', pushed.length ? `It pushed ${pushed.join(', ')}.` : ''].filter(Boolean).join(' '),
+        others.length ? checksLine(others) : '',
+        done.environment && (done.environment as unknown[]).length ? 'Press Environment above the robot to move things about or change their size.' : '',
+      ].filter(Boolean).join('\n\n'),
+    );
+  }
+  if (text.startsWith(AROUND.toLowerCase())) {
+    return say(
+      `${GUIDE_LIMIT}, so I only know some shapes and places: a box, a ball, a post, a wall, a ramp, steps, a bump, ice, carpet or a table, or a maze, an obstacle course, rough ground, a warehouse, a cluttered desk or a living room. ` +
+        'For anything else, use an AI plan you already have.',
+    );
+  }
 
   // --- a motor or part cannot be bought ------------------------------------
   if (/out of stock|sold out|unavailable|discontinued|can'?t (get|find|buy|source)|cannot (get|find|buy)|\b(swap|replace)\b|stronger motor|bigger motor/.test(text)) {
@@ -279,7 +322,8 @@ async function route(text: string, host: AgentHost, say: (t: string) => void, to
       'Swap a motor you can\'t buy\n' +
       'Print a part in another material\n' +
       'Check whether it works, or what it costs\n' +
-      'Design a bracket, a wheel or a case\n\n' +
+      'Design a bracket, a wheel or a case\n' +
+      'Put a ramp, a wall or boxes around it, or a whole maze or room\n\n' +
       'For anything else, use an AI plan you already have.',
   );
 }
@@ -289,13 +333,13 @@ export function guidePrompts(files: Record<string, string>): string[] {
   const config = parseProjectConfig(files['project.json']);
   switch (config.robot?.family) {
     case 'arm':
-      return ['The motor is out of stock', 'Make the reach longer', 'Move twice as fast', 'What does it cost?'];
+      return ['The motor is out of stock', 'Make the reach longer', 'Put it on a cluttered desk', 'Move twice as fast', 'What does it cost?'];
     case 'walker':
-      return ['Will the motors hold up?', 'Make the legs longer', 'The motor is out of stock', 'What does it cost?'];
+      return ['Will the motors hold up?', 'Make the legs longer', 'Put a ramp in front of it', 'The motor is out of stock', 'What does it cost?'];
     case 'rover':
-      return ['Make it wider', 'Give me one with four wheels', 'Drive slower', 'What does it cost?'];
+      return ['Make it wider', 'Give me one with four wheels', 'Put it in a maze', 'Drive slower', 'What does it cost?'];
     case 'head':
-      return ['Look around more slowly', 'Make the head bigger', 'What does it cost?', 'Check it'];
+      return ['Look around more slowly', 'Make the head bigger', 'Put it in a living room', 'What does it cost?', 'Check it'];
     default:
       return ['Build me a small robot dog', 'I want an arm that picks things up', 'Make a rover with four wheels', 'Design a bracket for a motor'];
   }

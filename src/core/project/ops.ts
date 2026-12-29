@@ -15,6 +15,9 @@ import {
   MANIFEST_PATH, parseManifest, serializeManifest, withAssignment, withDesign, withStatus, type RobotManifest, type SlotStatus,
 } from './manifest';
 import { find, parseXml } from './mjcf';
+import type { CompileResult } from '../sim/protocol';
+import type { Rect } from './obstacles';
+import { clashesIn, planScene, SCENE_PATH, sceneObjects, type SceneEdit, type SceneObject } from './scene';
 import { parseProjectConfig, patchProjectConfig, TEMPLATE_FILES } from './template';
 
 /**
@@ -376,4 +379,46 @@ export async function setStatus(h: ProjectHost, slotKey: string, status: SlotSta
   const keys = alsoSame && current ? Object.keys(manifest.assignments).filter((k) => manifest.assignments[k] === current) : [slotKey];
   for (const k of keys) manifest = withStatus(manifest, k, status);
   await h.write({ [MANIFEST_PATH]: serializeManifest(manifest) });
+}
+
+/** Builds a set of files in the physics engine without touching the running simulation. */
+export type Compile = (files: Record<string, string>) => Promise<CompileResult>;
+
+const withScene = (files: Record<string, string>, xml: string | null): Record<string, string> => {
+  const next = { ...files };
+  if (xml === null) delete next[SCENE_PATH];
+  else next[SCENE_PATH] = xml;
+  return next;
+};
+
+export interface SceneChange {
+  added: string[];
+  objects: SceneObject[];
+  /** Things that begin inside the robot or each other, in words. */
+  clashes: string[];
+}
+
+/** Robots saved before there were obstacles have limbs that pass through everything; this lets obstacles stop them. */
+const solidLimbs = (xml: string): string => xml.replace(/(<geom name="\w+_core"[^>]*) contype="0" conaffinity="0"/g, '$1 contype="2" conaffinity="0"');
+
+/** Changes what stands around the robot. Nothing is saved unless the physics engine accepts it. */
+export async function editEnvironment(h: ProjectHost, compile: Compile, edit: SceneEdit): Promise<SceneChange> {
+  const robotXml = solidLimbs(xmlOf(h));
+  const files: Record<string, string> = { ...h.files(), 'robot.xml': robotXml };
+  const built = async (xml: string | null) => {
+    const result = await compile(withScene(files, xml));
+    if (!result.valid || !result.start) throw new Error(`MuJoCo could not build this environment: ${result.error}`);
+    return result.start;
+  };
+  let occupied: Rect[] = [];
+  if (edit.add?.some((o) => o.pos === undefined)) {
+    // Free spots depend on where the robot stands and on everything else in this edit.
+    const { xml } = planScene(files, { ...edit, add: [] });
+    const flat = new Set(sceneObjects(xml ?? '').filter((o) => o.spec?.shape === 'patch').map((o) => o.name));
+    occupied = Object.entries((await built(xml)).rects).flatMap(([name, r]) => (flat.has(name) ? [] : [r]));
+  }
+  const { xml, added } = planScene(files, edit, occupied);
+  const start = await built(xml);
+  if (xml !== (files[SCENE_PATH] ?? null)) await h.write({ [SCENE_PATH]: xml, ...(xml !== null && robotXml !== xmlOf(h) ? { 'robot.xml': robotXml } : {}) });
+  return { added, objects: sceneObjects(xml ?? ''), clashes: clashesIn(start.overlaps, xml ?? '') };
 }

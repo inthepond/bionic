@@ -20,6 +20,7 @@ export const TOOL_LABELS: Record<string, string> = {
   choose_part: 'Choose part',
   design_part: 'Design part',
   set_sourcing: 'Update list',
+  edit_environment: 'Set the scene',
   check_robot: 'Check',
   web_search: 'Search the web',
 };
@@ -78,6 +79,18 @@ export function toolSummary(name: string, input: Record<string, unknown>): strin
       return String(input.name ?? input.id ?? input.template ?? '');
     case 'set_sourcing':
       return String(input.slot ?? '');
+    case 'edit_environment': {
+      const named = (x: unknown, key: string) => (Array.isArray(x) ? x.map((o) => String((o as Record<string, unknown> | null)?.[key] ?? '')).join(', ') : '');
+      const added = named(input.add, 'shape');
+      const changed = named(input.change, 'name');
+      return [
+        typeof input.preset === 'string' ? input.preset.replace(/-/g, ' ') : '',
+        typeof input.mjcf === 'string' ? 'rewrite scene.xml' : '',
+        Array.isArray(input.remove) && input.remove.length ? `remove ${input.remove.join(', ')}` : '',
+        changed && `change ${changed}`,
+        added && `add ${added}`,
+      ].filter(Boolean).join('; ');
+    }
     default:
       return '';
   }

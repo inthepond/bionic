@@ -22,6 +22,7 @@
     "typecheck": "tsc -b",
     "determinism": "tsx harness/run.ts",
     "test:parts": "tsx harness/parts.ts",
+    "test:environments": "tsx harness/environments.ts",
     "replay": "tsx harness/replay.ts",
     "e2e": "tsx harness/e2e/run.ts",
     "catalog:check": "tsx harness/validateCatalog.ts",

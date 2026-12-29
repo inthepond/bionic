@@ -1,15 +1,16 @@
 import { create } from 'zustand';
 import type { GeomMeta, SimInfo } from './core/sim/engine';
-import type { FastForwardResult, TelemetryQuery, TelemetrySummary, WorkerRequest, WorkerResponse } from './core/sim/protocol';
+import type { CompileResult, FastForwardResult, TelemetryQuery, TelemetrySummary, WorkerRequest, WorkerResponse } from './core/sim/protocol';
 import { isBinaryPath, type ProjectStore } from './core/fs/opfs';
 import { openProjectStore, prefs, type StoreKind } from './core/fs/stores';
 import { robotById } from './core/project/robots';
 import { TEMPLATE_FILES, parseProjectConfig, patchProjectConfig, scriptLanguageFor } from './core/project/template';
 import { MANIFEST_PATH, parseManifest, serializeManifest, type SlotStatus } from './core/project/manifest';
 import {
-  choosePart as chooseOp, createLoosePart, createRobot as createOp, deleteDesign as deleteOp, makePartFor, saveDesign as saveOp, setStatus as statusOp,
+  choosePart as chooseOp, createLoosePart, createRobot as createOp, deleteDesign as deleteOp, editEnvironment as sceneOp, makePartFor, saveDesign as saveOp, setStatus as statusOp,
   slotsOf, useDesign as useDesignOp, type ProjectHost,
 } from './core/project/ops';
+import { clashesIn, modelSource, SCENE_PATH, type SceneEdit } from './core/project/scene';
 import { runAgentTurn, abortAgentTurn, resetConversation, type AgentHost, type ChatItem } from './core/agent/agent';
 import { familyIn, runGuideTurn } from './core/agent/guide';
 import { hostClaude, resetHostConversation, runHostTurn } from './core/agent/claudeHost';
@@ -61,7 +62,9 @@ export const frameRef: {
   checksum: string;
   xpos: Float64Array | null;
   xmat: Float64Array | null;
-} = { version: 0, time: 0, tick: 0, checksum: '', xpos: null, xmat: null };
+  /** Where everything stood before the first step. */
+  start: Float64Array | null;
+} = { version: 0, time: 0, tick: 0, checksum: '', xpos: null, xmat: null, start: null };
 
 interface AppState {
   booted: boolean;
@@ -81,6 +84,12 @@ interface AppState {
   simError: string | null;
   info: SimInfo | null;
   scene: GeomMeta[] | null;
+  /** Things around the robot that start inside it or each other, in words. */
+  clashes: string[];
+  /** The panel for setting up what stands around the robot is open. */
+  arranging: boolean;
+  /** Name of the thing being moved or resized there. */
+  picked: string | null;
   time: number;
   tick: number;
   checksum: string;
@@ -126,6 +135,10 @@ interface AppState {
   fitDesign(slotKey: string, designId: string): Promise<void>;
   removeDesign(id: string): Promise<void>;
   setBed(bed: [number, number, number]): Promise<void>;
+  // what stands around the robot
+  arrange(open: boolean): void;
+  pick(name: string | null): void;
+  editEnvironment(label: string, edit: SceneEdit): Promise<boolean>;
   undo(): Promise<void>;
   // agent
   setAgentMode(mode: AgentMode): void;
@@ -220,9 +233,10 @@ export const useAppStore = create<AppState>((set, get) => {
           // Poses of the old robot must not be read as poses of the new one.
           frameRef.xpos = null;
           frameRef.xmat = null;
+          frameRef.start = null;
           frameRef.time = 0;
           frameRef.tick = 0;
-          set({ info: msg.info, scene: msg.scene, simStatus: 'paused', simError: null, summary: tested?.what === testSource(get().files) ? tested.summary : null });
+          set({ info: msg.info, scene: msg.scene, clashes: clashesIn(msg.start.overlaps, get().files[SCENE_PATH]), simStatus: 'paused', simError: null, summary: tested?.what === testSource(get().files) ? tested.summary : null });
           pendingInit?.resolve(msg.info);
           pendingInit = null;
           if (autoStartOnReady) sendToWorker({ type: 'start' });
@@ -234,6 +248,7 @@ export const useAppStore = create<AppState>((set, get) => {
           frameRef.checksum = msg.checksum;
           frameRef.xpos = msg.xpos;
           frameRef.xmat = msg.xmat;
+          if (msg.tick === 0) frameRef.start = msg.xpos;
           // Throttle React updates to ~5 Hz; the viewport reads frameRef at 60.
           if (msg.tick % 10 === 0) {
             set({ time: msg.time, tick: msg.tick, checksum: msg.checksum });
@@ -273,7 +288,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
   /** The longest run so far of exactly this robot and script. */
   let tested: { what: string; summary: TelemetrySummary } | null = null;
-  const testSource = (files: Record<string, string>): string => `${files['robot.xml']}\u0000${files[parseProjectConfig(files['project.json']).script]}`;
+  const testSource = (files: Record<string, string>): string => `${files['robot.xml']}\u0000${files[SCENE_PATH] ?? ''}\u0000${files[parseProjectConfig(files['project.json']).script]}`;
 
   async function refreshSummary(): Promise<void> {
     try {
@@ -293,7 +308,7 @@ export const useAppStore = create<AppState>((set, get) => {
   let loaded = '';
   const simSource = (files: Record<string, string>): string => {
     const { script } = parseProjectConfig(files['project.json']);
-    return [files['robot.xml'], files[script], files['project.json']].join('\u0000');
+    return [files['robot.xml'], files[SCENE_PATH], files[script], files['project.json']].join('\u0000');
   };
   /** Leaves the robot on screen moving, and up to date with its files. */
   function settle(): void {
@@ -313,12 +328,11 @@ export const useAppStore = create<AppState>((set, get) => {
       sendToWorker({
         type: 'init',
         config: {
-          modelXml: files['robot.xml'] ?? '',
+          ...modelSource(files, projectAssets),
           script: files[config.script] ?? '',
           scriptLanguage: scriptLanguageFor(config.script),
           seed: config.seed,
           decimation: config.decimation,
-          assets: projectAssets,
         },
       });
     });
@@ -339,6 +353,8 @@ export const useAppStore = create<AppState>((set, get) => {
       sendToWorker({ ...msg, id } as WorkerRequest);
     });
   }
+
+  const compile = (files: Record<string, string>): Promise<CompileResult> => rpc({ type: 'compile', ...modelSource(files, projectAssets) });
 
   async function persistFile(path: string, content: string): Promise<void> {
     dropEdit(path);
@@ -485,6 +501,7 @@ export const useAppStore = create<AppState>((set, get) => {
       writeFile: persistFile,
       initSim,
       rpc,
+      compile,
     };
   }
 
@@ -555,6 +572,9 @@ export const useAppStore = create<AppState>((set, get) => {
     simError: null,
     info: null,
     scene: null,
+    clashes: [],
+    arranging: false,
+    picked: null,
     time: 0,
     tick: 0,
     checksum: '',
@@ -733,6 +753,26 @@ export const useAppStore = create<AppState>((set, get) => {
       await persistFile('project.json', patchProjectConfig(get().files['project.json'], { bed }));
     },
 
+    arrange(open) {
+      set({ arranging: open, picked: null, ...(open ? { selected: null, view: 'build', mobileTab: 'robot' } : {}) });
+    },
+    pick(name) {
+      set({ picked: name });
+    },
+
+    async editEnvironment(label, edit) {
+      let added: string[] = [];
+      // Nudging one thing about is one change to undo, not twenty.
+      const done = await change(label, async () => {
+        ({ added } = await sceneOp(host, compile, edit));
+      }, { merge: edit.change !== undefined, quiet: true });
+      if (done) {
+        const gone = edit.preset !== undefined || edit.remove?.includes(get().picked ?? '');
+        set((s) => ({ picked: added.at(-1) ?? (gone ? null : s.picked) }));
+      }
+      return done;
+    },
+
     async undo() {
       const { checkpoints, agentBusy } = get();
       const cp = checkpoints[checkpoints.length - 1];
@@ -741,7 +781,7 @@ export const useAppStore = create<AppState>((set, get) => {
       await restoreFiles(cp);
       set((s) => {
         const id = s.selected?.startsWith('design:') ? s.selected.slice(7) : null;
-        return { selected: id && !s.files[designMetaPath(id)] ? null : s.selected };
+        return { selected: id && !s.files[designMetaPath(id)] ? null : s.selected, picked: null };
       });
       say(`Undone: ${cp.label}.`);
       get().run();
@@ -1040,7 +1080,7 @@ export const useAppStore = create<AppState>((set, get) => {
 });
 
 /** Checks for the state on screen; pure, so components can memoise it. */
-export function currentChecks(s: Pick<AppState, 'files' | 'summary' | 'built'>): Check[] {
+export function currentChecks(s: Pick<AppState, 'files' | 'summary' | 'built' | 'clashes'>): Check[] {
   const facts: Record<string, PartFacts> = {};
   const designNames: Record<string, string> = {};
   for (const id of designIds(s.files)) {
@@ -1054,6 +1094,7 @@ export function currentChecks(s: Pick<AppState, 'files' | 'summary' | 'built'>):
     summary: s.summary,
     facts,
     designNames,
+    clashes: s.clashes,
     bed: parseProjectConfig(s.files['project.json']).bed,
   });
 }
