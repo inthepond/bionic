@@ -1,5 +1,13 @@
 # TOREVIEW
 
+## Obstacles and environments, 30 December 2026
+
+1. **`scene.xml` is the convention here.** If it exists it is the model that runs, and it includes `robot.xml`.
+2. **Robots can't sense obstacles yet.** The guide says so when asked to avoid them. An AI plan can add a rangefinder and rewrite the script.
+3. **Limbs now touch obstacles.** They used to pass through everything. Runs on a bare floor are bit-identical to before.
+4. **The SO-ARM100 does not fit the maze or the warehouse,** because it starts stretched out. The checks say so.
+5. **Default ramps and steps are low** (20 and 24 mm), because the walker falls off anything higher.
+
 ## Parts-first rebuild, 29 December 2026
 
 Decisions made while you were asleep. Delete each one as you settle it.

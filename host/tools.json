@@ -1,5 +1,5 @@
 {
-  "instructions": "Bionic is a robot design tool open in a browser window on this computer. The user watches that window while you work: every tool here changes or reads the robot they are looking at. Call open_bionic first. It returns the file formats, the part-design API and the current robot. For \"a robot dog\", \"an arm\" and the like, start with create_robot, then adapt it. If a part is out of stock or was never made, use set_sourcing, then choose_part or design_part. After a change, run check_robot and report what did not pass. Say something works only if a run showed it. Bionic has no live stock or price data. Everything can be undone in the window.",
+  "instructions": "Bionic is a robot design tool open in a browser window on this computer. The user watches that window while you work: every tool here changes or reads the robot they are looking at. Call open_bionic first. It returns the file formats, the part-design API and the current robot. For \"a robot dog\", \"an arm\" and the like, start with create_robot, then adapt it. If a part is out of stock or was never made, use set_sourcing, then choose_part or design_part. To test it against obstacles or in a place such as a maze or a room, use edit_environment, then run it. After a change, run check_robot and report what did not pass. Say something works only if a run showed it. Bionic has no live stock or price data. Everything can be undone in the window.",
   "tools": [
     {
       "name": "open_bionic",
@@ -34,7 +34,7 @@
     {
       "name": "edit_file",
       "title": "Edit file",
-      "description": "Edit or create a project file (control scripts, project.json). NOT for robot.xml — use edit_robot_model for that. Provide either `content` to write the whole file, or `old_string`+`new_string` for an exact single-occurrence replacement. Edits do not affect the running sim until run_sim is called.",
+      "description": "Edit or create a project file (control scripts, project.json). NOT for robot.xml or scene.xml: use edit_robot_model and edit_environment. Provide either `content` to write the whole file, or `old_string`+`new_string` for an exact single-occurrence replacement. Edits do not affect the running sim until run_sim is called.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -469,6 +469,159 @@
       },
       "annotations": {
         "title": "Set sourcing",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "edit_environment",
+      "title": "Edit environment",
+      "description": "Change what stands around the robot: obstacles to meet, things to push, or a whole place. Kept in scene.xml, separate from the robot, and compiled before it is saved. Fields apply in this order: preset (start again from a ready-made place, or \"empty\"), remove (names), change (by name, only the fields given), add. Leave pos out and a thing goes to a free spot on `side` of the robot, turned to face it. Ramps and steps climb along their own +x, walls run along it, bumps lie across it. For what the shapes cannot express, pass `mjcf`: a full scene file with <include file=\"robot.xml\"/>, no <option> or <compiler>, every body named, solid geoms with conaffinity=\"3\" so thin legs touch them too. Returns what is there now and anything that starts inside the robot, which you should move. Obstacles do not make the robot see: scripts only know obs.sensors, so add a rangefinder to robot.xml if it must react. Run it afterwards.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "obstacle-course",
+              "maze",
+              "rough-ground",
+              "warehouse",
+              "desk",
+              "room"
+            ],
+            "description": "obstacle-course: a sill, a ramp over and down, ice, steps, posts and loose crates; maze: walled squares with one way out; rough-ground: low slabs and half-buried stones; warehouse: shelves on both sides and parcels in the way; desk: a mug, books, a pen pot and a screen around the edge; room: real furniture sizes: a sofa, tables, a rug and a door sill"
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "change": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "snake_case"
+                },
+                "pos": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "[x, y] on the floor or [x, y, z] for its underside, metres. The robot starts at 0, 0 facing +x; +y is its left"
+                },
+                "turn_deg": {
+                  "type": "number",
+                  "description": "Counter-clockwise from above"
+                },
+                "size": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "description": "Metres, whole lengths. box: length 0.08, width 0.08, height 0.08; ball: radius 0.03; post: radius 0.025, height 0.14; wall: length 0.4, width 0.02, height 0.12; ramp: length 0.3, width 0.3, height 0.02; steps: length 0.3, width 0.3, height 0.024; bump: width 0.35, height 0.005; patch: length 0.3, width 0.3, grip 0.1; table: length 0.4, width 0.25, height 0.22"
+                },
+                "movable": {
+                  "type": "boolean",
+                  "description": "The robot can push it. Only box, ball, post; a ball is unless you say false"
+                },
+                "mass_kg": {
+                  "type": "number",
+                  "description": "Movable things only"
+                },
+                "color": {
+                  "type": "string",
+                  "description": "#rrggbb"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "type": "string",
+                  "enum": [
+                    "box",
+                    "ball",
+                    "post",
+                    "wall",
+                    "ramp",
+                    "steps",
+                    "bump",
+                    "patch",
+                    "table"
+                  ]
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "front",
+                    "left",
+                    "right",
+                    "back"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "description": "snake_case"
+                },
+                "pos": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "[x, y] on the floor or [x, y, z] for its underside, metres. The robot starts at 0, 0 facing +x; +y is its left"
+                },
+                "turn_deg": {
+                  "type": "number",
+                  "description": "Counter-clockwise from above"
+                },
+                "size": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "description": "Metres, whole lengths. box: length 0.08, width 0.08, height 0.08; ball: radius 0.03; post: radius 0.025, height 0.14; wall: length 0.4, width 0.02, height 0.12; ramp: length 0.3, width 0.3, height 0.02; steps: length 0.3, width 0.3, height 0.024; bump: width 0.35, height 0.005; patch: length 0.3, width 0.3, grip 0.1; table: length 0.4, width 0.25, height 0.22"
+                },
+                "movable": {
+                  "type": "boolean",
+                  "description": "The robot can push it. Only box, ball, post; a ball is unless you say false"
+                },
+                "mass_kg": {
+                  "type": "number",
+                  "description": "Movable things only"
+                },
+                "color": {
+                  "type": "string",
+                  "description": "#rrggbb"
+                }
+              },
+              "required": [
+                "shape"
+              ]
+            }
+          },
+          "mjcf": {
+            "type": "string",
+            "description": "A full scene file instead of the fields above"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "title": "Edit environment",
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false

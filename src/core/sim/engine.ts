@@ -100,6 +100,14 @@ export interface TickRecord {
   bodies: Record<string, [number, number, number, number]>;
 }
 
+/** How things stand before the first step, by top-level body. */
+export interface StartState {
+  /** Seen from above: centre x, y and half sizes, metres. A robot is one rectangle around all of it. */
+  rects: Record<string, [number, number, number, number]>;
+  /** Pairs that begin inside each other. The solver throws such things apart, which looks like a glitch. */
+  overlaps: { a: string; b: string; depth: number }[];
+}
+
 // mjtJoint values for 1-dof joints exposed in obs.joints
 const MJ_JNT_FREE = 0;
 const MJ_JNT_SLIDE = 2;
@@ -135,6 +143,98 @@ export function compileModel(
   }
 }
 
+/** Deeper than resting contacts and thin floor patches, shallower than anything that matters. */
+const OVERLAP = 0.003;
+
+/**
+ * Measures the start pose. It works from the shapes and not from the contact
+ * list, because MuJoCo skips contacts between two fixed bodies and would miss a
+ * wall standing in the middle of an arm's base. Reads only: the run that
+ * follows is unchanged.
+ */
+export function startState(mj: MainModule, model: MjModel, data: MjData): StartState {
+  const body = model.geom_bodyid as Int32Array;
+  const rootOf = model.body_rootid as Int32Array;
+  const type = model.geom_type as Int32Array;
+  const touches = model.geom_contype as Int32Array;
+  const touched = model.geom_conaffinity as Int32Array;
+  const aabb = model.geom_aabb as Float64Array;
+  const xpos = data.geom_xpos as Float64Array;
+  const xmat = data.geom_xmat as Float64Array;
+  const name = (id: number) => {
+    const n = mj.mj_id2name(model, mj.mjtObj.mjOBJ_BODY.value, id);
+    return n && mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, n) === id ? n : `body${id}`;
+  };
+  interface Shape { id: number; root: number; solid: boolean; min: number[]; max: number[] }
+  const shapes: Shape[] = [];
+  for (let i = 0; i < model.ngeom; i++) {
+    if (type[i] === 0) continue; // the floor
+    const min = [0, 0, 0];
+    const max = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      let mid = xpos[3 * i + k];
+      let half = 0;
+      for (let j = 0; j < 3; j++) {
+        mid += xmat[9 * i + 3 * k + j] * aabb[6 * i + j];
+        half += Math.abs(xmat[9 * i + 3 * k + j]) * aabb[6 * i + 3 + j];
+      }
+      min[k] = mid - half;
+      max[k] = mid + half;
+    }
+    shapes.push({ id: i, root: body[i] === 0 ? 0 : rootOf[body[i]], solid: touches[i] !== 0 || touched[i] !== 0, min, max });
+  }
+  const around = new Map<number, number[]>();
+  for (const s of shapes) {
+    if (s.root === 0) continue;
+    const r = around.get(s.root) ?? [Infinity, Infinity, -Infinity, -Infinity];
+    around.set(s.root, [Math.min(r[0], s.min[0]), Math.min(r[1], s.min[1]), Math.max(r[2], s.max[0]), Math.max(r[3], s.max[1])]);
+  }
+  const worst = new Map<string, { a: string; b: string; depth: number }>();
+  for (let i = 0; i < shapes.length; i++) {
+    for (let j = i + 1; j < shapes.length; j++) {
+      const [s, t] = [shapes[i], shapes[j]];
+      if (s.root === t.root || !s.solid || !t.solid) continue;
+      if ([0, 1, 2].some((k) => s.min[k] > t.max[k] || t.min[k] > s.max[k])) continue;
+      const depth = -mj.mj_geomDistance(model, data, s.id, t.id, 1, null);
+      const key = `${s.root} ${t.root}`;
+      if (depth > OVERLAP && depth > (worst.get(key)?.depth ?? 0)) worst.set(key, { a: name(s.root), b: name(t.root), depth });
+    }
+  }
+  return {
+    rects: Object.fromEntries([...around].map(([id, [x0, y0, x1, y1]]) => [name(id), [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2]])),
+    overlaps: [...worst.values()],
+  };
+}
+
+export interface CompileResult {
+  valid: boolean;
+  error?: string;
+  counts?: Record<string, number>;
+  start?: StartState;
+}
+
+/** Compiles without disturbing the running simulation, against the meshes the caller has now. */
+export async function tryModel(modelXml: string, assets: Record<string, Uint8Array>): Promise<CompileResult> {
+  const mj = await loadEngineModule();
+  try {
+    const model = compileModel(mj, modelXml, assets);
+    const data = new mj.MjData(model);
+    try {
+      mj.mj_forward(model, data);
+      return {
+        valid: true,
+        counts: { bodies: model.nbody, joints: model.njnt, geoms: model.ngeom, actuators: model.nu, sensors: model.nsensor },
+        start: startState(mj, model, data),
+      };
+    } finally {
+      data.delete();
+      model.delete();
+    }
+  } catch (e) {
+    return { valid: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /**
  * The deterministic lockstep core: MuJoCo WASM and the script sandbox advance
  * together — one control tick = one sandbox callback + `decimation` physics
@@ -166,7 +266,7 @@ export class SimEngine {
     try {
       model = compileModel(mj, config.modelXml, config.assets);
     } catch (e) {
-      throw new Error(`failed to load robot.xml: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`failed to load ${config.assets?.['robot.xml'] ? 'scene.xml' : 'robot.xml'}: ${e instanceof Error ? e.message : String(e)}`);
     }
 
     let data: MjData | null = null;
@@ -310,6 +410,11 @@ export class SimEngine {
       (model.mesh_face as Int32Array).subarray(3 * faceAdr, 3 * (faceAdr + faceNum)),
     );
     return { vertices, faces };
+  }
+
+  /** Only means something before the first step. */
+  startState(): StartState {
+    return startState(this.mj, this.model, this.data);
   }
 
   get tick(): number {

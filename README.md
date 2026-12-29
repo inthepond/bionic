@@ -21,6 +21,14 @@ Any part opens on its own, even with no robot at all. Move the sliders, save it 
 
 ![Sliders widen a motor bracket, it turns to its printing position, and it is saved as 3MF](.github/media/design-a-part.gif)
 
+## Put something in its way
+
+Press **Environment**, press a shape, drag it where you want it. Or pick a ready-made place: an obstacle course, a maze, rough ground, a warehouse aisle, a cluttered desk, a living room. Or say it: "two loose crates and a ramp".
+
+![A box is added in front of a rover and dragged aside, then the rover sets off on an obstacle course, then "a maze" is typed and walls appear around it](.github/media/environment.gif)
+
+Everything is solid. Things can be fixed or loose enough to push, floors can be ice or carpet, and the checks run against whatever stands there. The robot does not see obstacles unless its script has a sensor for them.
+
 | Also | |
 |---|---|
 | **Four robots to start from** | Arm, walker, rover, desk companion. |
@@ -39,7 +47,7 @@ It opens in your browser. The first run takes a minute or two to build. From a c
 
 ![Claude builds an arm, tests it, swaps the motors and tests it again, while the Bionic window follows](.github/media/ask-in-claude.gif)
 
-The built-in guide needs nothing and knows a short list of requests: build, resize, speed up, swap a motor, change material, check, cost. It is not an AI and says so. For anything else, bring the AI you already pay for. No API key.
+The built-in guide needs nothing and knows a short list of requests: build, resize, speed up, swap a motor, change material, put things around the robot, check, cost. It is not an AI and says so. For anything else, bring the AI you already pay for. No API key.
 
 | You have | Do this once | Then |
 |---|---|---|
@@ -66,6 +74,7 @@ Press **Code**. The whole robot is a folder of text files.
 | File | What it is |
 |---|---|
 | `robot.xml` | The robot in [MJCF](https://mujoco.readthedocs.io/en/stable/XMLreference.html). The file you edit is the file the physics runs. |
+| `scene.xml` | What stands around the robot, in the same format. Delete it and the floor is bare again. |
 | `main.control.js` or `.py` | `control(t, obs)`, called 50 times per simulated second. Returns a target for each motor. |
 | `design.<id>.js` and `.json` | A part you make: a short script that returns a solid, plus its sliders, material and infill. |
 | `robot.manifest.json` | Which real part, or which design, fills each place on the robot. |
@@ -100,6 +109,7 @@ function build(p, cad) {
 ```sh
 npm run determinism     # physics and scripts: same hash as last time?
 npm run test:parts      # shapes, print files, parts lists, all four robots
+npm run test:environments   # obstacles, ready-made places, every robot in each
 npm run catalog:check   # every part record against its schema
 npm run e2e             # the real app in Chrome, no tokens spent
 npm run build && npm run test:host   # ChatGPT sign-in and MCP, against stand-ins

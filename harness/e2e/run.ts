@@ -17,6 +17,7 @@ import * as replay from './tests/replay';
 import * as menagerie from './tests/menagerie';
 import * as python from './tests/python';
 import * as parts from './tests/parts';
+import * as environment from './tests/environment';
 import * as share from './tests/share';
 import * as claudePage from './tests/claudePage';
 
@@ -25,7 +26,7 @@ interface E2eTest {
   run(browser: Browser, baseUrl: string): Promise<void>;
 }
 
-const TESTS: E2eTest[] = [boot, parts, share, claudePage, agent, checkpoint, replay, menagerie, python];
+const TESTS: E2eTest[] = [boot, parts, environment, share, claudePage, agent, checkpoint, replay, menagerie, python];
 
 const filter = process.argv[2]?.toLowerCase();
 const selected = filter ? TESTS.filter((t) => t.name.toLowerCase().includes(filter)) : TESTS;

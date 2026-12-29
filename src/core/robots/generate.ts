@@ -96,6 +96,8 @@ export interface GeneratedRobot {
 
 export const PRINT_RGBA = '0.95 0.94 0.90 1';
 const MOTOR_RGBA = '0.09 0.17 0.18 1';
+/** Thin limbs swing past the robot's own body and the floor without touching, but obstacles (conaffinity 3) do stop them. */
+const LIMB = 'contype="2" conaffinity="0"';
 
 const m = (mm: number) => String(Number((mm / 1000).toFixed(5)));
 const v = (...mm: number[]) => mm.map(m).join(' ');
@@ -205,7 +207,7 @@ ${WORLD}
       ${motorGeom('pan', k, [0, k.a - k.l / 2, baseH - 1 - k.d / 2], half.pan)}
       <body name="shoulder" pos="0 0 ${m(baseH + 1)}">
         <joint name="pan" type="hinge" axis="0 0 1" range="-3 3"/>
-        <geom name="shoulder_core" type="cylinder" pos="0 0 ${m(rise * 0.4)}" size="${m(k.d * 0.55)} ${m(rise * 0.36)}" mass="0.05" contype="0" conaffinity="0"/>
+        <geom name="shoulder_core" type="cylinder" pos="0 0 ${m(rise * 0.4)}" size="${m(k.d * 0.55)} ${m(rise * 0.36)}" mass="0.05" ${LIMB}/>
         ${motorGeom('lift', k, [0, 0, nextMotorZ(rise)], half.up)}
         <body name="upper_arm" pos="0 0 ${m(rise)}">
           <joint name="lift" type="hinge" axis="0 1 0" range="-1.9 1.9"/>
@@ -461,11 +463,11 @@ function walker(spec: RobotSpec, k: Motor): Omit<GeneratedRobot, 'spec'> {
 
   const legXml = legs.map(([id, fx, s]) => `      <body name="thigh_${id}" pos="${v(fx * shaftX, s * (width / 2 + 2), 0)}" euler="${s > 0 ? '0 3.14159265 0' : '3.14159265 0 0'}">
         <joint name="hip_${id}" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
-        <geom name="thigh_${id}_core" type="capsule" fromto="0 ${m(kneeY * 0.6)} ${m(6)} 0 ${m(kneeY)} ${m(thigh - 14)}" size="${m(k.w / 2 + 1)}" mass="0.03" contype="0" conaffinity="0"/>
+        <geom name="thigh_${id}_core" type="capsule" fromto="0 ${m(kneeY * 0.6)} ${m(6)} 0 ${m(kneeY)} ${m(thigh - 14)}" size="${m(k.w / 2 + 1)}" mass="0.03" ${LIMB}/>
         ${motorGeom(`knee_${id}`, k, [0, kneeY, thigh + k.a - k.l / 2], [k.w / 2, k.d / 2, k.l / 2])}
         <body name="shin_${id}" pos="0 ${m(kneeY)} ${m(thigh)}">
           <joint name="knee_${id}" type="hinge" axis="0 1 0" range="-2.4 2.4"/>
-          <geom name="shin_${id}_core" type="capsule" fromto="0 0 ${m(24)} 0 0 ${m(shin - footD)}" size="${m(5)}" mass="0.015" contype="0" conaffinity="0"/>
+          <geom name="shin_${id}_core" type="capsule" fromto="0 0 ${m(24)} 0 0 ${m(shin - footD)}" size="${m(5)}" mass="0.015" ${LIMB}/>
           <geom name="foot_${id}" type="sphere" pos="0 0 ${m(shin - footD / 2)}" size="${m(footD / 2)}" mass="0.005" friction="1.3 0.02 0.001" condim="4"/>
         </body>
       </body>`).join('\n');
@@ -589,7 +591,7 @@ ${WORLD}
       ${motorGeom('turn', k, [0, k.a - k.l / 2, baseH - 1 - k.d / 2], [k.w / 2, k.l / 2, k.d / 2])}
       <body name="neck" pos="0 0 ${m(baseH + 1)}">
         <joint name="turn" type="hinge" axis="0 0 1" range="-2.6 2.6"/>
-        <geom name="neck_core" type="cylinder" pos="0 0 ${m(rise * 0.4)}" size="${m(k.d * 0.55)} ${m(rise * 0.36)}" mass="0.02" contype="0" conaffinity="0"/>
+        <geom name="neck_core" type="cylinder" pos="0 0 ${m(rise * 0.4)}" size="${m(k.d * 0.55)} ${m(rise * 0.36)}" mass="0.02" ${LIMB}/>
         ${motorGeom('nod', k, [0, 0, rise + k.a - k.l / 2], [k.w / 2, k.d / 2, k.l / 2])}
         <body name="head" pos="0 0 ${m(rise)}">
           <joint name="nod" type="hinge" axis="0 1 0" range="-0.5 0.7"/>

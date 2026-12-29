@@ -60,8 +60,10 @@ export function runChecks(input: {
   facts: Record<string, PartFacts>;
   designNames: Record<string, string>;
   bed: [number, number, number];
+  /** Things around the robot that start inside it, in words. */
+  clashes?: string[];
 }): Check[] {
-  const { slots, manifest, parts, summary, facts, designNames, bed } = input;
+  const { slots, manifest, parts, summary, facts, designNames, bed, clashes = [] } = input;
   const byId = (id: string | null) => parts.find((p) => p.id === id);
   const checks: Check[] = [];
 
@@ -111,6 +113,13 @@ export function runChecks(input: {
         checks.push({ ...base, level: 'pass', title: 'Motors are strong enough', detail: `The busiest, ${slot.label.toLowerCase()}, needed ${nm(need)} of its ${nm(have)} stall torque.` });
       }
     }
+  }
+
+  if (clashes.length > 0) {
+    checks.push({
+      id: 'start', level: 'fail', title: clashes.length === 1 ? 'Something starts in the wrong place' : `${clashes.length} things start in the wrong place`,
+      detail: `${clashes.slice(0, 3).join(', ').replace(/_/g, ' ')}${clashes.length > 3 ? ', and more' : ''}. Move it apart in Environment, or this run means nothing.`,
+    });
   }
 
   // A mobile robot that ends on its side has failed, whatever the numbers say.

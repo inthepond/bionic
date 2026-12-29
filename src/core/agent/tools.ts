@@ -1,14 +1,17 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { SimInfo } from '../sim/engine';
 import { buildFeatures } from '../spec/features';
-import type { FastForwardResult, TelemetryQuery } from '../sim/protocol';
+import type { CompileResult, FastForwardResult, TelemetryQuery } from '../sim/protocol';
 import { MANIFEST_PATH, parseManifest } from '../project/manifest';
 import { validatePartRecord } from '../../catalog/validate';
 import { KIND_TO_CATEGORY } from '../../catalog/types';
 import type { PartRecord } from '../../catalog/types';
 import type { Check } from '../bom/checks';
 import { shoppingList } from '../bom/slots';
-import { choosePart, createRobot, freeDesignId, saveDesign, setStatus, slotsOf, useDesign, type ProjectHost } from '../project/ops';
+import { choosePart, createRobot, editEnvironment, freeDesignId, saveDesign, setStatus, slotsOf, useDesign, type ProjectHost } from '../project/ops';
+import { ENVIRONMENTS } from '../project/environments';
+import { OBSTACLE_SHAPES, SHAPE_INFO, SIDES, type ObstacleRequest } from '../project/obstacles';
+import { SCENE_PATH, sceneObjects, type SceneEdit, type SceneObject } from '../project/scene';
 import { FAMILIES, normalizeSpec, type FamilyId } from '../robots/generate';
 import { PART_TEMPLATES, templateById } from '../design/templates';
 import { designIds, designMetaPath, designScriptPath, MATERIALS, parseDesignMeta, type DesignMeta, type MaterialId, type PartFacts } from '../design/types';
@@ -19,11 +22,24 @@ import { designIds, designMetaPath, designScriptPath, MATERIALS, parseDesignMeta
  * edit_robot_model, which compiles in MuJoCo before committing, and part edits
  * go through project/ops, which keeps model, list and meshes in step.
  */
+const OBSTACLE_FIELDS = {
+  name: { type: 'string', description: 'snake_case' },
+  pos: { type: 'array', items: { type: 'number' }, description: '[x, y] on the floor or [x, y, z] for its underside, metres. The robot starts at 0, 0 facing +x; +y is its left' },
+  turn_deg: { type: 'number', description: 'Counter-clockwise from above' },
+  size: {
+    type: 'object', additionalProperties: { type: 'number' },
+    description: `Metres, whole lengths. ${OBSTACLE_SHAPES.map((s) => `${s}: ${Object.entries(SHAPE_INFO[s].dims).map(([k, d]) => `${k} ${d.value}`).join(', ')}`).join('; ')}`,
+  },
+  movable: { type: 'boolean', description: `The robot can push it. Only ${OBSTACLE_SHAPES.filter((s) => SHAPE_INFO[s].canMove).join(', ')}; a ball is unless you say false` },
+  mass_kg: { type: 'number', description: 'Movable things only' },
+  color: { type: 'string', description: '#rrggbb' },
+};
+
 export const AGENT_TOOLS: Anthropic.Tool[] = [
   {
     name: 'edit_file',
     description:
-      'Edit or create a project file (control scripts, project.json). NOT for robot.xml — use edit_robot_model for that. ' +
+      'Edit or create a project file (control scripts, project.json). NOT for robot.xml or scene.xml: use edit_robot_model and edit_environment. ' +
       'Provide either `content` to write the whole file, or `old_string`+`new_string` for an exact single-occurrence replacement. ' +
       'Edits do not affect the running sim until run_sim is called.',
     input_schema: {
@@ -200,6 +216,34 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'edit_environment',
+    description:
+      'Change what stands around the robot: obstacles to meet, things to push, or a whole place. Kept in scene.xml, separate from the robot, and compiled before it is saved. ' +
+      'Fields apply in this order: preset (start again from a ready-made place, or "empty"), remove (names), change (by name, only the fields given), add. ' +
+      'Leave pos out and a thing goes to a free spot on `side` of the robot, turned to face it. Ramps and steps climb along their own +x, walls run along it, bumps lie across it. ' +
+      'For what the shapes cannot express, pass `mjcf`: a full scene file with <include file="robot.xml"/>, no <option> or <compiler>, every body named, solid geoms with conaffinity="3" so thin legs touch them too. ' +
+      'Returns what is there now and anything that starts inside the robot, which you should move. ' +
+      'Obstacles do not make the robot see: scripts only know obs.sensors, so add a rangefinder to robot.xml if it must react. Run it afterwards.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        preset: { type: 'string', enum: ['empty', ...ENVIRONMENTS.map((e) => e.id)], description: ENVIRONMENTS.map((e) => `${e.id}: ${e.hint}`).join('; ') },
+        remove: { type: 'array', items: { type: 'string' } },
+        change: { type: 'array', items: { type: 'object', properties: OBSTACLE_FIELDS, required: ['name'] } },
+        add: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { shape: { type: 'string', enum: [...OBSTACLE_SHAPES] }, side: { type: 'string', enum: [...SIDES] }, ...OBSTACLE_FIELDS },
+            required: ['shape'],
+          },
+        },
+        mjcf: { type: 'string', description: 'A full scene file instead of the fields above' },
+      },
+      required: [],
+    },
+  },
+  {
     name: 'check_robot',
     description:
       'Run the robot and check it as something to build: every piece sourced, motors strong enough, voltages, print bed, staying upright. ' +
@@ -224,7 +268,9 @@ export interface ToolContext {
   };
   writeFile: (path: string, content: string) => Promise<void>;
   initSim: (autoStart: boolean) => Promise<SimInfo>;
-  rpc: <T>(msg: { type: 'fastForward'; ticks: number } | { type: 'getTelemetry'; query: TelemetryQuery } | { type: 'validateModel'; xml: string }) => Promise<T>;
+  rpc: <T>(msg: { type: 'fastForward'; ticks: number } | { type: 'getTelemetry'; query: TelemetryQuery }) => Promise<T>;
+  /** Tries files out in the physics engine, with the meshes the project has now. */
+  compile: (files: Record<string, string>) => Promise<CompileResult>;
 }
 
 function partSummary(f: PartFacts) {
@@ -235,6 +281,10 @@ function partSummary(f: PartFacts) {
     needsSupportPercent: Math.round(f.overhang * 100),
   };
 }
+
+const objectSummary = (o: SceneObject) => ({
+  name: o.name, shape: o.spec?.shape ?? 'custom', pos: o.pos, ...(o.turn ? { turn_deg: o.turn } : {}), ...(o.spec ? { size: o.spec.size } : {}), movable: o.movable,
+});
 
 function applyStringEdit(current: string, oldString: string, newString: string): string {
   const first = current.indexOf(oldString);
@@ -261,6 +311,7 @@ export async function executeTool(
       const path = String(input.path ?? '');
       if (!path || path.includes('/') || path.includes('..')) throw new Error(`invalid path "${path}"`);
       if (path === 'robot.xml') throw new Error('robot.xml must be edited with edit_robot_model');
+      if (path === SCENE_PATH) throw new Error('scene.xml must be edited with edit_environment');
       const { files } = ctx.getState();
       let next: string;
       if (typeof input.content === 'string') {
@@ -286,10 +337,7 @@ export async function executeTool(
       } else {
         throw new Error('provide either mjcf, or old_string and new_string');
       }
-      const result = await ctx.rpc<{ valid: boolean; error?: string; counts?: Record<string, number> }>({
-        type: 'validateModel',
-        xml: next,
-      });
+      const result = await ctx.compile({ ...files, 'robot.xml': next });
       if (!result.valid) {
         throw new Error(`MJCF rejected by the MuJoCo compiler: ${result.error}`);
       }
@@ -325,6 +373,7 @@ export async function executeTool(
         features: info ? buildFeatures(info) : null,
         files: Object.keys(files).sort(),
         project: files['project.json'] ?? null,
+        environment: sceneObjects(files[SCENE_PATH]).map(objectSummary),
         partAssignments: parseManifest(files[MANIFEST_PATH]).assignments,
         catalog: ctx.project.parts().map((p) => ({
           id: p.id,
@@ -407,6 +456,31 @@ export async function executeTool(
       const status = input.status === 'unavailable' || input.status === 'have' ? input.status : null;
       await setStatus(ctx.project, String(input.slot ?? ''), status);
       return JSON.stringify({ ok: true });
+    }
+
+    case 'edit_environment': {
+      const list = (x: unknown, what: string): unknown[] => {
+        if (x === undefined) return [];
+        if (!Array.isArray(x)) throw new Error(`${what} must be a list`);
+        return x;
+      };
+      const objects = (x: unknown, what: string) =>
+        list(x, what).map((o) => {
+          if (typeof o !== 'object' || o === null) throw new Error(`${what} must be a list of objects`);
+          return o as ObstacleRequest & { side?: string };
+        });
+      const edit: SceneEdit = {
+        ...(typeof input.preset === 'string' ? { preset: input.preset } : {}),
+        ...(typeof input.mjcf === 'string' ? { mjcf: input.mjcf } : {}),
+        remove: list(input.remove, 'remove').map(String),
+        change: objects(input.change, 'change'),
+        add: objects(input.add, 'add'),
+      };
+      if (edit.preset === undefined && edit.mjcf === undefined && !edit.remove!.length && !edit.change!.length && !edit.add!.length) {
+        throw new Error('nothing to do: give a preset, or things to add, change or remove');
+      }
+      const done = await editEnvironment(ctx.project, ctx.compile, edit);
+      return JSON.stringify({ ok: true, added: done.added, startsInside: done.clashes, environment: done.objects.map(objectSummary) });
     }
 
     case 'check_robot': {

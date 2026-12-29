@@ -7,7 +7,7 @@ const WORDS = { pass: 'Fine', warn: 'Look at this', fail: 'Problem', todo: 'To d
 
 /** One line that says whether this robot could be built, opening into the reasons. */
 export function ChecksPill() {
-  const state = useAppStore(useShallow((s) => ({ files: s.files, summary: s.summary, built: s.built })));
+  const state = useAppStore(useShallow((s) => ({ files: s.files, summary: s.summary, built: s.built, clashes: s.clashes })));
   const select = useAppStore((s) => s.select);
   const assignPart = useAppStore((s) => s.assignPart);
   const checks = useMemo(() => currentChecks(state), [state]);

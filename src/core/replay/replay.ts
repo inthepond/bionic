@@ -34,7 +34,7 @@ export interface ReplayArtifact {
 }
 
 /** Files that participate in a run; part records and manifest do not. */
-export const REPLAY_FILES = ['robot.xml', 'main.control.js', 'main.control.py', 'project.json'];
+export const REPLAY_FILES = ['robot.xml', 'scene.xml', 'main.control.js', 'main.control.py', 'project.json'];
 
 export const REPLAY_CHECKSUM_EVERY = 100;
 

@@ -1,4 +1,6 @@
-import type { GeomMeta, SimConfig, SimInfo } from './engine';
+import type { GeomMeta, SimConfig, SimInfo, StartState } from './engine';
+
+export type { CompileResult } from './engine';
 
 export interface TelemetryQuery {
   /** Joint names, "ctrl:<actuator>", "effort:<actuator>", "pos:<body>.x|y|z", or sensor names. */
@@ -41,10 +43,10 @@ export type WorkerRequest =
   | { type: 'reset' }
   | { type: 'fastForward'; id: number; ticks: number; checksumEvery?: number }
   | { type: 'getTelemetry'; id: number; query: TelemetryQuery }
-  | { type: 'validateModel'; id: number; xml: string };
+  | { type: 'compile'; id: number; modelXml: string; assets: Record<string, Uint8Array> };
 
 export type WorkerResponse =
-  | { type: 'ready'; info: SimInfo; scene: GeomMeta[] }
+  | { type: 'ready'; info: SimInfo; scene: GeomMeta[]; start: StartState }
   | { type: 'frame'; time: number; tick: number; checksum: string; xpos: Float64Array; xmat: Float64Array }
   | { type: 'status'; running: boolean }
   | { type: 'log'; level: 'log' | 'warn' | 'error'; text: string }

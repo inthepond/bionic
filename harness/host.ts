@@ -311,7 +311,7 @@ await section('building a robot on a ChatGPT plan', async () => {
   const second = fake.requests[1].input as { type?: string; output?: string }[];
   ok(second.filter((i) => i.type === 'function_call_output').length === 2 && second.some((i) => i.output?.includes('checks')), 'tool results go back');
   ok(second.some((i) => i.type === 'reasoning'), 'with its reasoning, so it keeps its train of thought');
-  ok((fake.requests[0].tools as { name: string }[]).length === 10 && String(fake.requests[0].instructions).includes('robot.xml'), 'it has the same tools and knows the files');
+  ok((fake.requests[0].tools as { name: string }[]).length === 11 && String(fake.requests[0].instructions).includes('robot.xml'), 'it has the same tools and knows the files');
 
   fake.answers = [{ status: 400, error: { code: 'subscription_sharing_unsupported_capability', param: 'include' } }, answer(say('Still here.'))];
   body = await chat(page, 'hello');
@@ -351,7 +351,7 @@ await section('Claude, or any MCP app, drives the window', async () => {
   const claude = await connect('Claude Code');
   ok(claude.getServerVersion()?.name === 'bionic' && claude.getInstructions()?.includes('open_bionic'), 'it introduces itself');
   const { tools } = await claude.listTools();
-  ok(tools.length === 13 && tools.every((t) => t.inputSchema.type === 'object'), `13 tools are listed (${tools.length})`);
+  ok(tools.length === 14 && tools.every((t) => t.inputSchema.type === 'object'), `14 tools are listed (${tools.length})`);
 
   // Asked before any window is open: the call waits for one.
   const early = call(claude, 'open_bionic');
